@@ -1,0 +1,11 @@
+### Release v1.3.0
+
+✨ New Features
+- merge upstream v3.0.1, harden, add bypass and color tracking and trends widget
+- show why gray apps were in color, and record group changes
+- add a screen time trends widget
+
+🐛 Bug Fixes
+- Suspend as the lock mode now sets up Shizuku, not the grayscale permission
+- while Shizuku is not running, a suspend lock shows the block screen instead
+- the service comes back after a force stop, or says why it is off

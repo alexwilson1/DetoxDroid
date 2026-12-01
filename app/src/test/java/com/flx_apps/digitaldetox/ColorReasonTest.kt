@@ -28,13 +28,14 @@ class ColorReasonTest {
     private fun reason(
         isGray: Boolean = false, isPaused: Boolean = false, hasFilter: Boolean = true,
         isGrayDue: Boolean = true,
-        isLeftAlone: Boolean = false, covering: List<RuleGroup> = listOf(group)
-    ) = ColorReason.of(isGray, isPaused, hasFilter, isGrayDue, isLeftAlone, covering, noon)
+        isLeftAlone: Boolean = false, isAsked: Boolean = false, covering: List<RuleGroup> = listOf(group)
+    ) = ColorReason.of(isGray, isPaused, hasFilter, isGrayDue, isLeftAlone, isAsked, covering, noon)
 
     @Test
     fun everyReasonIsToldApart() {
         assertEquals(null, reason(covering = emptyList(), isGrayDue = false))
         assertEquals(ColorReason.GRAY, reason(isGray = true))
+        assertEquals(ColorReason.ASKED, reason(isAsked = true))
         assertEquals(ColorReason.PAUSED, reason(isPaused = true))
         assertEquals(ColorReason.FILTER_OFF, reason(hasFilter = false))
         assertEquals(ColorReason.NOT_FULL_SCREEN, reason(isLeftAlone = true))

@@ -69,16 +69,8 @@ class RuleGroup internal constructor(val id: GroupId) :
         /** [grayAfterMs] or [scrollBreakAfterMs] for a step that is off. */
         const val STEP_OFF = -1L
 
-        /**
-         * Where gray starts when the step is switched on: two thirds into the budget, on a grid of
-         * five minutes, so the gray stretch shows before a lock at the end; from the start without
-         * a budget.
-         */
-        fun defaultGrayAfterMs(budgetMs: Long): Long {
-            if (budgetMs <= 0L) return 0L
-            val fiveMinutes = 5 * 60_000L
-            return (budgetMs * 2 / 3 / fiveMinutes * fiveMinutes).coerceIn(0L, budgetMs)
-        }
+        /** Gray from the first second: color is asked for, see [ColorAllowance]. */
+        fun defaultGrayAfterMs(@Suppress("UNUSED_PARAMETER") budgetMs: Long): Long = 0L
     }
 
     var name: String by DataStoreProperty(stringPreferencesKey("${id}_name"), "")
@@ -104,10 +96,21 @@ class RuleGroup internal constructor(val id: GroupId) :
     var waitBeforeOpeningMs: Long by DataStoreProperty(longPreferencesKey("${id}_waitMs"), 0L)
 
     /**
-     * After how much of the budget the apps turn gray: 0 from the first minute, [STEP_OFF] never.
-     * Without a budget it is either of those two.
+     * Whether the apps turn gray: 0 from the first second, [STEP_OFF] never. Older versions stored
+     * how much of the budget came in color before that, which [normalize] makes the allowance.
      */
     var grayAfterMs: Long by DataStoreProperty(longPreferencesKey("${id}_grayAfterMs"), STEP_OFF)
+
+    /** How much color can be asked for per day, see [ColorAllowance]. */
+    var colorAllowanceMs: Long by DataStoreProperty(
+        longPreferencesKey("${id}_colorAllowanceMs"), 0L
+    )
+
+    /** How much of it was used on [colorUsedDay], see [ColorAllowance.usedMs]. */
+    var colorUsedMs: Long by DataStoreProperty(longPreferencesKey("${id}_colorUsedMs"), 0L)
+    var colorUsedDay: String by DataStoreProperty(
+        stringPreferencesKey("${id}_colorUsedDay"), ""
+    )
 
     /** After how long of sustained scrolling the break screen shows, [STEP_OFF] for never. */
     var scrollBreakAfterMs: Long by DataStoreProperty(
@@ -176,15 +179,17 @@ class RuleGroup internal constructor(val id: GroupId) :
         isEnabled && (isScheduled(atDateTime) || EmergencyBrakeFeature.isBraking())
 
     /**
-     * Puts the fields back into the shape the rest of the app relies on: a gray threshold is a
-     * point inside the budget, and without a budget gray means from the start.
+     * Puts the fields back into the shape the rest of the app relies on: gray is from the start,
+     * and color that used to come by itself before that is now asked for.
      */
     fun normalize() {
         if (budgetMs <= 0L && budgetMs != NO_BUDGET) budgetMs = NO_BUDGET
         if (grayAfterMs > 0L) {
-            val grayAfter = if (hasBudget) grayAfterMs.coerceAtMost(budgetMs) else 0L
-            // a write only where something changes: every assignment reaches the store
-            if (grayAfter != grayAfterMs) grayAfterMs = grayAfter
+            // the same time every hour becomes the same time once a day
+            colorAllowanceMs = if (hasBudget) grayAfterMs.coerceAtMost(budgetMs) else grayAfterMs
+            grayAfterMs = 0L
+            // a budget that only said when gray begins has nothing left to say
+            if (!locks) budgetMs = NO_BUDGET
         }
         if (waitBeforeOpeningMs < 0L) waitBeforeOpeningMs = 0L
     }

@@ -17,6 +17,8 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.flx_apps.digitaldetox.ui.screens.color_allowance.AskForColorActivity
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.bypass.ColorTimeTracker
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.DetoxDroidApplication
@@ -399,6 +401,9 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         ForceStopRecovery.recordRunning(this, true)
         BypassLog.onServiceStarted()
         DetoxDroidDeviceAdminReceiver.allowSystemBackups(this)
+        // after an update or a crash the user is in some app already, which does not have to send
+        // another window event: without this it stays in color until the next app switch
+        mainHandler.post { if (instance === this) reevaluateForegroundApp() }
     }
 
     /**
@@ -561,9 +566,13 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         UsageStatsTracker.onWebsite(countedSite(packageName))
         val foreground = Rules.onForeground(packageName, pageInFront(packageName))
         BypassLog.onForeground(packageName, foreground.subject)
+        ColorAllowance.onForeground(
+            packageName, foreground.subject, accessibilityEvent.isFullScreen
+        )
         dispatchedSubject = foreground.subject
         dispatchToFeatures(foreground.subject, accessibilityEvent)
         ColorTimeTracker.onForeground(packageName, foreground.page)
+        offerColor()
     }
 
     /** Hands [subject] to the active [OnAppOpenedSubscriptionFeature]s a pause does not suspend. */
@@ -592,6 +601,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
             redispatching = false
         }
         ColorTimeTracker.onForeground(app, foreground.page)
+        offerColor()
     }
 
     /** True while [redispatchForegroundApp] hands the app in front to the features once more. */
@@ -610,6 +620,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         UsageStatsTracker.onWebsite(countedSite(app))
         val foreground = Rules.onForeground(app, websiteMonitor.page)
         BypassLog.onForeground(app, foreground.subject)
+        ColorAllowance.onForeground(app, foreground.subject, isFullScreen = true)
         if (dispatchedSubject != foreground.subject) {
             dispatchedSubject = foreground.subject
             dispatchToFeatures(
@@ -750,6 +761,17 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         updateState()
     }
 
+    /** What the notification offers about color, so that it is only posted anew for a change. */
+    private var colorOffer: String? = null
+
+    private fun offerColor() {
+        if (!ColorAllowance.isUsed() && colorOffer == null) return
+        val offer = if (ColorAllowance.isOn) "on" else ColorAllowance.askLabel(this)
+        if (offer == colorOffer) return
+        colorOffer = offer
+        updateForegroundNotification()
+    }
+
     private var isInForeground = false
 
     private fun startForegroundService() {
@@ -761,6 +783,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
             isBraking -> getString(R.string.home_state_braking, EmergencyBrakeFeature.endsAtText())
             // the actual end of the pause instead of a bare "Paused"
             isPausing -> getString(R.string.home_state_paused, PauseButtonFeature.endsAtText())
+            ColorAllowance.isOn -> getString(R.string.colorAllowance_on)
             else -> null
         }
         // Reading the usage records blocks, so they are read off the main thread and the refresh
@@ -819,6 +842,9 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
                 EmergencyBrakeReceiver.undoIntent(this)
             )
         }
+        ColorAllowance.askLabel(this)?.let {
+            builder.addAction(R.drawable.ic_contrast, it, AskForColorActivity.pendingIntent(this))
+        }
         // Only offer the pause/resume action when the Pause feature is actually enabled, and not
         // under a brake, which refuses a pause.
         if (PauseButtonFeature.isActivated && !isBraking) {
@@ -858,12 +884,12 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
 
     /**
      * Whether the service runs in the foreground with its notification: when the user opted into
-     * the keepalive, while the Pause feature is on (its notification carries the pause action), or
-     * under a brake. Otherwise it stays a plain bound service.
+     * the keepalive, while the Pause feature is on (its notification carries the pause action),
+     * while a group has color to ask for (which it carries as well), or under a brake. Otherwise it stays a plain bound service.
      */
     val showsNotification: Boolean
         get() = ReliabilitySettings.keepServiceAliveEnabled || PauseButtonFeature.isActivated ||
-                EmergencyBrakeFeature.isBraking()
+                EmergencyBrakeFeature.isBraking() || ColorAllowance.isUsed()
 
     /**
      * Updates the foreground notification (e.g., when pause state changes)

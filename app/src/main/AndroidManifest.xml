@@ -106,6 +106,14 @@
             android:exported="false"
             android:launchMode="singleInstance"
             android:theme="@style/Theme.DetoxDroid.Intervention" />
+        <!-- fills the screen in a task of its own, so finishing it returns to the app it was opened
+             over, which is not in color in the meantime -->
+        <activity
+            android:name=".ui.screens.color_allowance.AskForColorActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:theme="@style/Theme.DetoxDroid.Intervention" />
         <activity
             android:name=".widgets.minimal_launcher.MinimalLauncherWidgetConfigureActivity"
             android:excludeFromRecents="true"
@@ -251,6 +259,19 @@
             android:exported="true"
             android:icon="@drawable/ic_brake"
             android:label="@string/feature_brake"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".system_integration.ColorTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_contrast"
+            android:label="@string/colorAllowance_tile"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <meta-data
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"

@@ -90,7 +90,7 @@ object ConfigBackup {
     )
 
     /** Key suffixes of state that belongs to today, see the class docs. */
-    private val EXCLUDED_SUFFIXES = listOf("_usedUpScreenTime", "_budgetWindow")
+    private val EXCLUDED_SUFFIXES = listOf("_usedUpScreenTime", "_budgetWindow", "_colorUsedMs", "_colorUsedDay")
 
     fun suggestedFileName(): String = "detoxdroid-settings-${LocalDate.now()}.json"
 

@@ -14,7 +14,7 @@ import java.time.LocalTime
 /** What counts as loosening a group, and how edits become one report. */
 class GroupChangesTest {
     private val group = GroupSnapshot(
-        "group_1", "Feeds", true, 30L, BudgetPeriod.DAY, 10L, 20L, 5L, true, ONLY_LIST, ONLY_LIST,
+        "group_1", "Feeds", true, 30L, BudgetPeriod.DAY, 10L, 20L, 0L, 5L, true, ONLY_LIST, ONLY_LIST,
         setOf("insta", "web:x.com"), setOf(rule(9, 17))
     )
 
@@ -30,6 +30,7 @@ class GroupChangesTest {
         assertEquals(setOf(Loosening.WAIT), loosened(group.copy(waitMs = 5L)))
         assertEquals(setOf(Loosening.GRAY), loosened(group.copy(grayAfterMs = -1L)))
         assertEquals(setOf(Loosening.GRAY), loosened(group.copy(grayAfterMs = 25L)))
+        assertEquals(setOf(Loosening.GRAY), loosened(group.copy(colorAllowanceMs = 5L)))
         assertEquals(setOf(Loosening.SCROLL_BREAK), loosened(group.copy(scrollBreakAfterMs = -1L)))
         assertEquals(setOf(Loosening.LOCK), loosened(group.copy(locks = false)))
         assertEquals(setOf(Loosening.APPS), loosened(group.copy(entries = setOf("web:x.com"))))

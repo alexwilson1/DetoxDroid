@@ -60,6 +60,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.os.Build
+import com.flx_apps.digitaldetox.system_integration.ColorTileService
+import com.flx_apps.digitaldetox.util.offerQuickSettingsTile
+import com.flx_apps.digitaldetox.ui.screens.feature.AddQuickSettingsTile
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.feature_types.NeedsWriteSecureSettingsPermission
 import com.flx_apps.digitaldetox.features.MaxScreenFilterBlurDp
@@ -132,6 +136,16 @@ fun GrayscaleAppsFeatureSettingsSection(
         GrayscaleSetupTile()
         if (canWriteSecureSettings) SystemGrayscaleTile()
         ScreenFilterTile()
+        // before Android 13 an app cannot offer its tile, it can only be dragged in by hand
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AddQuickSettingsTile(
+            subtitleRes = R.string.colorAllowance_tile_description,
+            onClick = {
+                offerQuickSettingsTile(
+                    context, ColorTileService::class.java, R.string.colorAllowance_tile,
+                    R.drawable.ic_contrast, R.string.colorAllowance_tile_alreadyAdded
+                )
+            }
+        )
     }
     AdvancedSettings(
         summary = listOfNotNull(

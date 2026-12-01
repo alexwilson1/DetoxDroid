@@ -113,6 +113,17 @@ object BypassLog {
         recorder.end(reason, now) { type, _ -> type.isPause }
     }
 
+    fun onColorAsked(app: String, subject: String, plannedEndAt: Long) = post { recorder, now ->
+        recorder.start(
+            BypassType.COLOR_ASKED, now, key = app,
+            subject = app.takeUnless { Websites.isWebsite(subject) }, plannedEndAt = plannedEndAt
+        )
+    }
+
+    fun onColorEnded(app: String, reason: BypassEnd) = post { recorder, now ->
+        recorder.end(reason, now) { type, key -> type == BypassType.COLOR_ASKED && key == app }
+    }
+
     /** One app or website is let through, see [BypassType.isForOneApp]. */
     fun onLetThrough(type: BypassType, subject: String) = post { recorder, now ->
         recorder.start(

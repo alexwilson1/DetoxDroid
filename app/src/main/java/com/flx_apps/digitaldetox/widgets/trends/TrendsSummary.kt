@@ -114,7 +114,7 @@ data class TrendsSummary(
                 dayMs = (0 until DAYS).map { days[first.plusDays(it.toLong())] },
                 bypasses = BypassLog.dao(context).getStartedBetween(now - HOURS * HOUR_MS, now + 1)
                     .count { event ->
-                        BypassSummary.typeOf(event).let { it != null && !it.isGroupChange }
+                        BypassSummary.typeOf(event).let { it != null && it.isBypass && !it.isGroupChange }
                     }
             )
         }

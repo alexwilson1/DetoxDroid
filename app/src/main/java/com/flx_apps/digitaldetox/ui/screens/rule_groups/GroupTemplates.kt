@@ -176,13 +176,13 @@ object GroupTemplates {
             schedule = SchedulePreset.ALWAYS,
         )
         return when (template) {
-            // the whole ladder: scroll breaks all along, gray before the end, then the lock. News
+            // the whole ladder: scroll breaks all along, gray all along, then the lock. News
             // apps are feeds too, the same thumb does the same thing in them
             GroupTemplate.FEEDS -> base.copy(
                 apps = pick { it.isFeed || it.isNews },
                 websites = setOf(social, site("youtube.com/shorts")),
                 budgetMs = minutes(30),
-                grayAfterMs = minutes(20),
+                grayAfterMs = 0L,
                 locks = true,
                 scrollBreakAfterMs = BreakDoomScrollingFeature.DefaultTimeUntilWarningMs,
             )
@@ -191,7 +191,7 @@ object GroupTemplates {
                 apps = pick { it.isStreaming || it.isGame },
                 websites = setOf(video),
                 budgetMs = minutes(60),
-                grayAfterMs = minutes(45),
+                grayAfterMs = 0L,
                 locks = true,
             )
 

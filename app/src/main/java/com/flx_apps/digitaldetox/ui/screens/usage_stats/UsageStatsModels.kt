@@ -121,5 +121,7 @@ data class UsageStatsUiState(
     /** The apps of [bypasses] by name. */
     val bypassAppLabels: Map<String, String> = emptyMap(),
     /** Why the apps that a group turns gray were gray or in color in the period. */
-    val colorTimes: List<ColorTime> = emptyList()
+    val colorTimes: List<ColorTime> = emptyList(),
+    /** How often color was asked for in the period. */
+    val colorAsks: Int = 0
 )

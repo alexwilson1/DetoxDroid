@@ -255,7 +255,7 @@ fun UsageStatsScreen(
                 }
 
                 item {
-                    ColorTimeCard(state.colorTimes, state.bypassAppLabels)
+                    ColorTimeCard(state.colorTimes, state.colorAsks, state.bypassAppLabels)
                 }
 
                 item {

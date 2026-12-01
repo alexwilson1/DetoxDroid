@@ -11,6 +11,7 @@ import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.bypass.GroupChanges
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
@@ -104,6 +105,7 @@ class DetoxDroidApplication : Application(), Configuration.Provider {
         ForceStopRecovery.onAppStart(this)
         // the rules the features used to carry become groups, before anything reads either
         RuleGroupsMigration.runIfNeeded(this)
+        RuleGroups.normalizeAll()
         GroupChanges.start()
         ServiceReliabilityScheduler.schedule(this)
         restoreDisplayFiltersIfStopped()

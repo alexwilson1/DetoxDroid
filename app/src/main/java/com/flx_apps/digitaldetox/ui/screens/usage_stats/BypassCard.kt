@@ -195,6 +195,7 @@ private val BypassType.labelRes: Int
         BypassType.PAUSE_QUICK -> R.string.bypass_type_pauseQuick
         BypassType.WAIT_OPENED -> R.string.bypass_type_waitOpened
         BypassType.SCROLL_GRACE -> R.string.bypass_type_scrollGrace
+        BypassType.COLOR_ASKED -> R.string.colorTime_asked
         BypassType.STOP -> R.string.bypass_type_stop
         BypassType.FORCE_STOP -> R.string.bypass_type_forceStop
         BypassType.GROUP_OFF -> R.string.bypass_type_groupOff

@@ -479,9 +479,9 @@
     <string name="ruleGroups_templates_when">At certain times</string>
     <string name="ruleGroups_templates_phone">The whole phone</string>
     <string name="ruleGroups_template_feeds">Social feeds</string>
-    <string name="ruleGroups_template_feeds_description">Instagram, Reddit, X, TikTok, news apps and the like get 30 minutes a day, then turn gray and lock. Scrolling gets breaks.</string>
+    <string name="ruleGroups_template_feeds_description">Instagram, Reddit, X, TikTok, news apps and the like get 30 minutes a day in gray, then lock. Scrolling gets breaks.</string>
     <string name="ruleGroups_template_videosAndGames">Videos and games</string>
-    <string name="ruleGroups_template_videosAndGames_description">Netflix, YouTube, Twitch and every game get an hour a day, gray for the last 15 minutes, then locked.</string>
+    <string name="ruleGroups_template_videosAndGames_description">Netflix, YouTube, Twitch and every game get an hour a day in gray, then lock.</string>
     <string name="ruleGroups_template_shopping">Shopping</string>
     <string name="ruleGroups_template_shopping_description">Every shop waits 10 seconds before it opens and gets 30 minutes a day.</string>
     <string name="ruleGroups_template_gamblingAndPorn">Gambling and porn</string>
@@ -944,7 +944,7 @@
     <string name="onboarding_preset_gentle_description">Interrupts endless scrolling in the selected apps with a break screen.</string>
     <string name="onboarding_preset_balanced">Balanced</string>
     <string name="onboarding_preset_balanced_badge">Recommended</string>
-    <string name="onboarding_preset_balanced_description">Gentle, plus grayscale for the selected apps once the daily budget is used up. Without color they pull a lot less.</string>
+    <string name="onboarding_preset_balanced_description">Gentle, plus grayscale for the selected apps, with your daily budget as color to ask for. Without color they pull a lot less.</string>
     <string name="onboarding_preset_strict">Strict</string>
     <string name="onboarding_preset_strict_description">Balanced, plus a hard block once the daily budget is spent. Grayscale warns you shortly before.</string>
     <string name="onboarding_preset_budget">Daily budget</string>
@@ -1228,5 +1228,30 @@
     <string name="bypass_loosened_apps">fewer apps</string>
     <string name="bypass_loosened_websites">fewer websites</string>
     <string name="bypass_loosened_schedule">shorter schedule</string>
+    <!-- endregion -->
+
+    <!-- region Color allowance -->
+    <string name="colorAllowance_ask">Use color · %s left</string>
+    <string name="colorAllowance_on">In color, because you asked for it</string>
+    <string name="colorAllowance_title">Color in %s?</string>
+    <string name="colorAllowance_message">You have %s of color left today. It ends when you leave the app.</string>
+    <string name="colorAllowance_wait">Do you still want it? You have %s left today.</string>
+    <string name="colorAllowance_stayGray">Stay gray</string>
+    <string name="colorAllowance_use">Use %s of color</string>
+    <string name="colorAllowance_none">No color left for today.</string>
+    <string name="colorAllowance_notGray">Open a gray app first.</string>
+    <string name="colorAllowance_notNow">Not possible right now.</string>
+    <string name="colorAllowance_tile">Use color</string>
+    <string name="colorAllowance_tile_description">Ask for color from your allowance while a gray app is open.</string>
+    <string name="colorAllowance_tile_alreadyAdded">The tile is already there.</string>
+    <string name="ruleGroups_step_gray_allowance">Color on request, per day</string>
+    <string name="ruleGroups_step_gray_allowance_none">None</string>
+    <string name="ruleGroups_step_gray_allowance_on">Always, with %1$s of %2$s color left to ask for</string>
+    <string name="colorTime_asked">Color: you asked for it</string>
+    <string name="colorTime_asked_short">asked for</string>
+    <plurals name="colorTime_asks">
+        <item quantity="one">Asked for color %d time</item>
+        <item quantity="other">Asked for color %d times</item>
+    </plurals>
     <!-- endregion -->
 </resources>

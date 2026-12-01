@@ -107,6 +107,9 @@ object RuleGroups {
         return "$name $n"
     }
 
+    /** Brings what an older version or a settings file stored into shape, see [RuleGroup.normalize]. */
+    fun normalizeAll() = groups.forEach { it.normalize() }
+
     /**
      * Makes a change to any group take effect: the screens redraw, the step features start or
      * stop, and the app in front is judged again.

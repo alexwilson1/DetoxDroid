@@ -525,9 +525,10 @@ private fun ScreenTimeDonut(today: TodayDonut, navViewModel: NavViewModel) {
     )
     val otherLabel = stringResource(id = R.string.appCategories_other)
     val otherTime =
-        (screenTime - chartStats.sumOf { it.second }).toFloat().coerceAtLeast(1f)
+        (screenTime - chartStats.sumOf { it.second }).toFloat()
+    // a handful of restricted apps may well leave nothing else
     val slices = chartStats.map { (label, timeMs) -> label to timeMs.toFloat() }
-        .plus(otherLabel to otherTime)
+        .plus(listOf(otherLabel to otherTime).filter { it.second > 0f })
 
     val totalValue = slices.fold(0f) { acc, pair -> acc + pair.second }.coerceAtLeast(1f)
 
@@ -636,7 +637,10 @@ private fun ScreenTimeDonut(today: TodayDonut, navViewModel: NavViewModel) {
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = stringResource(id = R.string.home_screenTime_today),
+                        text = stringResource(
+                            id = if (today.restrictedOnly) R.string.home_restrictedApps_today
+                            else R.string.home_screenTime_today
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         textAlign = TextAlign.Center
                     )
@@ -728,6 +732,14 @@ private fun ScreenTimeHint(today: TodayDonut, refreshKey: Any?, navViewModel: Na
                 }
             }
 
+            // nothing in the restricted apps is what the user is after, not missing numbers
+            hasUsageAccess && today.restrictedOnly -> {
+                HintText(R.string.home_restrictedApps_none)
+                HintAction(R.string.usageStats_more) {
+                    navViewModel.openRoute(NavigationRoutes.UsageStats())
+                }
+            }
+
             hasUsageAccess -> HintText(R.string.home_screenTime_unavailable)
 
             else -> {
@@ -776,6 +788,8 @@ private class TodayDonut(
     val apps: List<Pair<String, Long>>,
     /** Time of the apps left out on the usage screen. */
     val leftOutMs: Long,
+    /** Whether the numbers are about the restricted apps only. */
+    val restrictedOnly: Boolean,
 ) {
     companion object {
         /** Blocking: reads the usage records and the app names. Null where they can't be read. */
@@ -790,6 +804,7 @@ private class TodayDonut(
             screenTimeMs = summary.screenTimeMs,
             apps = summary.topApps.map { context.appLabel(it.packageName) to it.screenTimeMs },
             leftOutMs = summary.leftOutMs,
+            restrictedOnly = summary.restrictedOnly,
         )
     }
 }

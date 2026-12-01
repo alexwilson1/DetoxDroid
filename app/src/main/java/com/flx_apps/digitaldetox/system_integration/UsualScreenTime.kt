@@ -41,7 +41,7 @@ object UsualScreenTime {
     }
 
     private fun days(exclusions: UsageExclusions, today: LocalDate): List<LongArray> {
-        val key = Triple(today, exclusions.apps, exclusions.categories)
+        val key = listOf(today, exclusions.apps, exclusions.categories, exclusions.restricted)
         cached?.takeIf { it.key == key }?.let { return it.phases }
         val phases = (1..DAYS).mapNotNull { daysBack ->
             val day = today.minusDays(daysBack)

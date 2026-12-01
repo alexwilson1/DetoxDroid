@@ -103,6 +103,13 @@ data class UsageStatsUiState(
      * otherwise be impossible to un-exclude.
      */
     val excludedApps: List<AppUsageStat> = emptyList(),
+    /**
+     * Whether the numbers are about the restricted apps only; null where no group restricts any,
+     * which leaves nothing to choose from.
+     */
+    val restrictedOnly: Boolean? = null,
+    /** The restricted apps by name, where the groups name them. */
+    val restrictedAppLabels: List<String> = emptyList(),
     /** Every category with usage in the period, counted or not. */
     val categories: List<UsageCategoryFilter> = emptyList(),
     /**

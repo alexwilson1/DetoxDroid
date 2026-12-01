@@ -40,13 +40,18 @@ data class TodaySummary(
     /** The budgets of the switched-on groups that have one, in the groups' order. */
     val budgets: List<Budget>,
     /**
-     * The screen time of the apps left out of the numbers. Tells "nothing used yet" apart from
+     * The screen time of the apps the user left out of the numbers. Tells "nothing used yet" apart from
      * "everything used is left out", which has to offer the way back to those settings.
      */
     val leftOutMs: Long,
     /** Null where it is not [read] in detail, or there is not enough of a usual day to go by. */
     val vsUsual: VsUsual? = null,
-    /** The screen time of every app that is counted, for the launcher widget's lines. */
+    /** Whether the numbers are about the restricted apps only, see [UsageExclusions.restricted]. */
+    val restrictedOnly: Boolean = false,
+    /**
+     * The screen time of every app the user did not leave out, restricted or not, for the launcher
+     * widget's lines.
+     */
     val screenTimeByPackage: Map<String, Long> = emptyMap(),
 ) {
     data class AppScreenTime(val packageName: String, val screenTimeMs: Long)
@@ -165,9 +170,12 @@ data class TodaySummary(
                     scrolledPx, context.resources.displayMetrics
                 ),
                 budgets = budgets(),
-                leftOutMs = used.values.sum() - byPackage.values.sum(),
+                leftOutMs = used.filterKeys {
+                    exclusions.isInScope(it) && exclusions.leavesOut(it)
+                }.values.sum(),
                 vsUsual = vsUsual,
-                screenTimeByPackage = byPackage,
+                restrictedOnly = exclusions.restrictedOnly,
+                screenTimeByPackage = used.filterKeys { !exclusions.leavesOut(it) },
             )
         }
 
@@ -197,6 +205,7 @@ data class TodaySummary(
     data class Settings(
         val excludedApps: Set<String>,
         val excludedCategories: Set<Int>,
+        val restrictedOnly: Boolean,
         /** The budgets as configured: one line per group with the parts a reading depends on. */
         val budgets: List<String>,
     ) {
@@ -204,6 +213,7 @@ data class TodaySummary(
             fun current() = Settings(
                 UsageStatsSettings.excludedApps,
                 UsageStatsSettings.excludedCategories,
+                UsageStatsSettings.restrictedOnly,
                 RuleGroups.all.map {
                     "${it.id}|${it.name}|${it.isEnabled}|${it.budgetMs}|${it.budgetPeriod}|" +
                             "${it.grayAfterMs}|${it.locks}"

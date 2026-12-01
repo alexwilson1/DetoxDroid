@@ -16,6 +16,7 @@
     <string name="app_notification_alertChannelName">DetoxDroid-Hinweise</string>
     <string name="app_notification_alertChannelDescription">Meldet sich, wenn dein Handy DetoxDroid gestoppt hat</string>
     <string name="app_notification_screenTime">%s Bildschirmzeit heute</string>
+    <string name="app_notification_restrictedApps">%s Bildschirmzeit in eingeschränkten Apps heute</string>
     <string name="app_notification_budget">%1$s: %2$s</string>
     <string name="reliability_serviceDown_title">DetoxDroid wurde gestoppt</string>
     <string name="reliability_serviceDown_message">Dein Handy hat DetoxDroid im Hintergrund gestoppt. Tippe, um es wieder zu starten.</string>
@@ -80,6 +81,8 @@
     <string name="home_state_braking">Notbremse bis %s</string>
     <string name="home_state_inactive">Gestoppt</string>
     <string name="home_screenTime_today">Bildschirmzeit heute</string>
+    <string name="home_restrictedApps_today">Bildschirmzeit in eingeschränkten Apps heute</string>
+    <string name="home_restrictedApps_none">Heute keine Zeit in deinen eingeschränkten Apps.</string>
     <string name="home_screenTime_unavailable">Bildschirmzeit nicht verfügbar</string>
     <string name="home_screenTime_allLeftOut">Alles, was du heute benutzt hast, zählt gerade nicht mit.</string>
     <string name="home_screenTime_allLeftOut_action">Ändern, was zählt</string>
@@ -736,8 +739,10 @@
     <string name="widget_today_name">Bildschirmzeit</string>
     <string name="widget_today_description">Bildschirmzeit, Entsperrungen und Scroll-Strecke von heute. Zieh es größer, dann zeigt es auch deine meistgenutzten Apps und was von deinen Budgets noch übrig ist.</string>
     <string name="widget_today_screenTime">Bildschirmzeit</string>
+    <string name="widget_today_restrictedApps">eingeschränkte Zeit</string>
     <string name="widget_today_scrolled">gescrollt</string>
     <string name="widget_today_noApps">Heute noch keine App benutzt</string>
+    <string name="widget_today_noRestrictedApps">Heute noch keine eingeschränkte App benutzt</string>
     <string name="widget_today_allLeftOut">Die Apps von heute zählen alle nicht mit</string>
     <string name="widget_parts_title">Anzeigen</string>
     <string name="widget_today_parts_description">Neben deiner Bildschirmzeit, sobald das Widget groß genug dafür ist.</string>
@@ -808,7 +813,17 @@
     <string name="usageStats_disableApp">App deaktivieren</string>
     <string name="usageStats_enableApp">App aktivieren</string>
     <string name="usageStats_noData">Keine Daten für diesen Zeitraum</string>
+    <string name="usageStats_noRestrictedApps">In diesem Zeitraum keine Zeit in deinen eingeschränkten Apps</string>
     <string name="usageStats_screenTime">Bildschirmzeit</string>
+    <string name="usageStats_scope_restricted">Eingeschränkte Apps</string>
+    <string name="usageStats_scope_all">Alle Apps</string>
+    <string name="usageStats_scope_restricted_hint">Die Apps in deinen Gruppen: %1$s. Die Widgets und die Benachrichtigung zählen dieselben.</string>
+    <plurals name="usageStats_scope_restricted_hint_more">
+        <item quantity="one">Die Apps in deinen Gruppen: %1$s und %2$d weitere. Die Widgets und die Benachrichtigung zählen dieselben.</item>
+        <item quantity="other">Die Apps in deinen Gruppen: %1$s und %2$d weitere. Die Widgets und die Benachrichtigung zählen dieselben.</item>
+    </plurals>
+    <string name="usageStats_scope_allExcept_hint">Alle Apps außer denen, die deine Gruppen in Ruhe lassen. Die Widgets und die Benachrichtigung zählen dieselben.</string>
+    <string name="usageStats_scope_all_hint">Deine ganze Bildschirmzeit, auch in den Widgets und der Benachrichtigung.</string>
     <string name="usageStats_trend7d">7-Tage-Trend</string>
     <string name="usageStats_screenUnlocks">Entsperrungen</string>
     <string name="usageStats_appCategories">App-Kategorien</string>
@@ -1121,7 +1136,7 @@
 
     <!-- region Trends widget -->
     <string name="widget_trends_name">Bildschirmzeit-Verlauf</string>
-    <string name="widget_trends_description">Deine Bildschirmzeit der letzten 24 Stunden pro Stunde, der letzten zwei Wochen pro Tag und wie diese Woche im Vergleich zur vorigen war.</string>
+    <string name="widget_trends_description">Deine Bildschirmzeit in deinen eingeschränkten oder in allen Apps: die letzten zwei Wochen pro Tag, heute pro Stunde, in einer Zeile. Größer gezogen kommen die letzten 24 Stunden dazu und wie diese Woche im Vergleich zur vorigen war.</string>
     <string name="widget_trends_last24h">Letzte 24 Stunden</string>
     <string name="widget_trends_hours_start">Vor 24 Std.</string>
     <string name="widget_trends_hours_end">Jetzt</string>
@@ -1129,6 +1144,19 @@
     <string name="widget_trends_days_end">Heute</string>
     <string name="widget_trends_hours_description">Bildschirmzeit pro Stunde in den letzten 24 Stunden</string>
     <string name="widget_trends_days_description">Bildschirmzeit pro Tag in den letzten zwei Wochen</string>
+    <string name="widget_trends_row_restricted">Eingeschränkte Zeit heute</string>
+    <string name="widget_trends_row_days">Letzte 2 Wochen</string>
+    <string name="widget_trends_row_today">Heute pro Std.</string>
+    <string name="widget_trends_in">in %1$s</string>
+    <string name="widget_trends_in_more">in %1$s\u00A0+%2$d</string>
+    <string name="widget_trends_in_restricted">in eingeschränkten Apps</string>
+    <string name="widget_trends_in_all">in allen Apps</string>
+    <string name="widget_trends_caption_last24h">Bildschirmzeit %1$s, letzte 24 Stunden</string>
+    <string name="widget_trends_caption_today">Bildschirmzeit %1$s, heute</string>
+    <string name="widget_trends_combined_description">Bildschirmzeit pro Tag in den letzten zwei Wochen und heute pro Stunde</string>
+    <string name="widget_trends_combined_description_restricted">Zeit in eingeschränkten Apps pro Tag in den letzten zwei Wochen und heute pro Stunde</string>
+    <string name="widget_trends_hours_description_restricted">Zeit in eingeschränkten Apps pro Stunde in den letzten 24 Stunden</string>
+    <string name="widget_trends_days_description_restricted">Zeit in eingeschränkten Apps pro Tag in den letzten zwei Wochen</string>
     <string name="widget_trends_average">%1$s am Tag in der letzten Woche</string>
     <string name="widget_trends_average_same">%1$s am Tag, wie in der Woche davor</string>
     <string name="widget_trends_average_less">%1$s am Tag, %2$d%% weniger als in der Woche davor</string>

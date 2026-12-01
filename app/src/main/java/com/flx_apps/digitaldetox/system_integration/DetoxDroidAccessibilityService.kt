@@ -792,7 +792,8 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         if (today == null) ScreenTimeSurfaces.refreshIfStale(this)
         val title = today?.let {
             getString(
-                R.string.app_notification_screenTime,
+                if (it.restrictedOnly) R.string.app_notification_restrictedApps
+                else R.string.app_notification_screenTime,
                 it.screenTimeMs.milliseconds.toHrMinString(this)
             )
         } ?: getString(R.string.app_displayName)

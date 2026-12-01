@@ -4,10 +4,12 @@ import android.content.Context
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.data.repository.UsageSource
+import com.flx_apps.digitaldetox.features.UsageStatsTracker
 import com.flx_apps.digitaldetox.system_integration.UsageStatsProvider
 import com.flx_apps.digitaldetox.system_integration.UsageStatsSnapshotEntryPoint
 import com.flx_apps.digitaldetox.ui.screens.usage_stats.UsageExclusions
 import com.flx_apps.digitaldetox.util.UsageAccessUtil
+import com.flx_apps.digitaldetox.util.isInstalled
 import com.flx_apps.digitaldetox.util.startOfDayMillis
 import dagger.hilt.android.EntryPointAccessors
 import java.time.LocalDate
@@ -26,6 +28,17 @@ data class TrendsSummary(
     val hourMs: List<Long>?,
     val dayMs: List<Long?>,
     val bypasses: Int,
+    /** The time in each of the most used apps of the last 24 hours, or of today without the log. */
+    val topApps: List<Pair<String, Long>> = emptyList(),
+    /**
+     * The screen time in each hour of today, midnight first; null for an hour that has not begun,
+     * and no hours at all without the event log.
+     */
+    val todayHourMs: List<Long?>? = null,
+    /** Whether all of it is about the restricted apps only, see [UsageExclusions.restricted]. */
+    val restrictedOnly: Boolean = false,
+    /** The restricted apps, most used first, where the groups name them. */
+    val restrictedApps: List<String> = emptyList(),
 ) {
     val last24hMs: Long? get() = hourMs?.sum()
 
@@ -58,16 +71,20 @@ data class TrendsSummary(
         /** Spreads [sessions] (from, until) over the [HOURS] hours that end at [now]. */
         fun hourly(sessions: List<Pair<Long, Long>>, now: Long): List<Long> {
             val start = now - HOURS * HOUR_MS
-            val hours = LongArray(HOURS)
-            for ((from, until) in sessions) {
-                for (hour in 0 until HOURS) {
-                    val hourStart = start + hour * HOUR_MS
-                    hours[hour] += (minOf(until, hourStart + HOUR_MS) - maxOf(from, hourStart))
-                        .coerceAtLeast(0L)
-                }
-            }
-            return hours.toList()
+            return (0 until HOURS).map { timeIn(sessions, start + it * HOUR_MS) }
         }
+
+        /** Spreads [sessions] over the hours of the day that began at [dayStart]. */
+        fun hoursOfDay(sessions: List<Pair<Long, Long>>, dayStart: Long, now: Long): List<Long?> =
+            (0 until HOURS).map { hour ->
+                (dayStart + hour * HOUR_MS).takeIf { it <= now }?.let { timeIn(sessions, it) }
+            }
+
+        /** The time of [sessions] in the hour from [hourStart] on. */
+        private fun timeIn(sessions: List<Pair<Long, Long>>, hourStart: Long): Long =
+            sessions.sumOf { (from, until) ->
+                (minOf(until, hourStart + HOUR_MS) - maxOf(from, hourStart)).coerceAtLeast(0L)
+            }
 
         /** Reads the system's event log and the database: not on main. */
         suspend fun read(context: Context): TrendsSummary {
@@ -77,11 +94,15 @@ data class TrendsSummary(
             val first = today.minusDays(DAYS - 1L)
             val readsOs = UsageAccessUtil.hasUsageAccess(context)
 
-            val sessions = if (readsOs) {
+            val events = if (readsOs) {
                 UsageStatsProvider.queryEventCounts(now - HOURS * HOUR_MS, now) {
                     !exclusions.excludes(it)
-                }.sessions.map { it.startTimeMs to it.endTimeMs }
+                }
             } else null
+
+            val sessions = events?.sessions?.map { it.startTimeMs to it.endTimeMs }
+
+            val timeByApp = events?.foregroundTimeByPackage() ?: selfMeasured(exclusions)
 
             val repository = EntryPointAccessors.fromApplication(
                 context.applicationContext, UsageStatsSnapshotEntryPoint::class.java
@@ -100,7 +121,8 @@ data class TrendsSummary(
             if (readsOs) {
                 // the system keeps about a week of days from before DetoxDroid wrote them down
                 UsageStatsProvider.queryDailyUsage(BACKFILL_DAYS).forEach { (date, timeByApp) ->
-                    if (date !in days) {
+                    // an empty day is one the system no longer has
+                    if (date !in days && timeByApp.isNotEmpty()) {
                         days[date] = timeByApp.filterKeys { !exclusions.excludes(it) }.values.sum()
                     }
                 }
@@ -111,13 +133,30 @@ data class TrendsSummary(
 
             return TrendsSummary(
                 hourMs = sessions?.let { hourly(it, now) },
+                todayHourMs = sessions?.let { hoursOfDay(it, today.startOfDayMillis(), now) },
                 dayMs = (0 until DAYS).map { days[first.plusDays(it.toLong())] },
                 bypasses = BypassLog.dao(context).getStartedBetween(now - HOURS * HOUR_MS, now + 1)
                     .count { event ->
                         BypassSummary.typeOf(event).let { it != null && it.isBypass && !it.isGroupChange }
-                    }
+                    },
+                topApps = timeByApp.toList().filter { it.second >= MIN_APP_MS }
+                    .sortedByDescending { it.second }.take(TOP_APP_LIMIT),
+                restrictedOnly = exclusions.restrictedOnly,
+                restrictedApps = exclusions.restricted?.named.orEmpty()
+                    .filter { context.isInstalled(it) && !exclusions.leavesOut(it) }
+                    .sortedWith(compareByDescending<String> { timeByApp[it] ?: 0L }.thenBy { it }),
             )
         }
+
+        /** Today's time per app as DetoxDroid saw it itself. */
+        private fun selfMeasured(exclusions: UsageExclusions): Map<String, Long> =
+            UsageStatsTracker.foregroundTimeRecorder.snapshot()
+                .filterKeys { !exclusions.excludes(it) }.mapValues { it.value.foregroundMs }
+
+        private const val TOP_APP_LIMIT = 3
+
+        /** Shorter than this reads as no time at all. */
+        private const val MIN_APP_MS = 60_000L
 
         private const val BACKFILL_DAYS = 7
     }

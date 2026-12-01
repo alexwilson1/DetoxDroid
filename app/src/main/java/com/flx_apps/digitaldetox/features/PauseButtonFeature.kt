@@ -8,15 +8,30 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.flx_apps.digitaldetox.bypass.ColorTimeTracker
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassEnd
+import com.flx_apps.digitaldetox.OneMinuteInMs
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.feature_types.Feature
+import com.flx_apps.digitaldetox.feature_types.FeatureId
 import com.flx_apps.digitaldetox.feature_types.FeatureTexts
+import com.flx_apps.digitaldetox.feature_types.LockableFeature
+import com.flx_apps.digitaldetox.feature_types.PausableFeature
 import com.flx_apps.digitaldetox.features.PauseButtonFeature.hardwareKey
+import com.flx_apps.digitaldetox.rules.Rules
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.PauseInteractionService
 import com.flx_apps.digitaldetox.system_integration.PauseTileService
 import com.flx_apps.digitaldetox.ui.screens.feature.pause_button.PauseButtonFeatureSettingsSection
+import timber.log.Timber
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.concurrent.TimeUnit
 
 /**
@@ -33,7 +48,7 @@ import java.util.concurrent.TimeUnit
  *
  * - by setting DetoxDroid as default assistant app (see [PauseInteractionService]).
  */
-object PauseButtonFeature : Feature() {
+object PauseButtonFeature : Feature(), LockableFeature {
     override val texts: FeatureTexts = FeatureTexts(
         title = R.string.feature_pause,
         subtitle = R.string.feature_pause_subtitle,
@@ -69,28 +84,77 @@ object PauseButtonFeature : Feature() {
     )
 
     /**
-     * Holds the time until the pause is over.
+     * The ids of the [PausableFeature]s that a pause should *not* affect (i.e. features that keep
+     * running through a pause). Stored as an exclusion set so the default — an empty set — means "a
+     * pause affects every pausable feature", and features added in future are pausable by default.
+     * @see pausableFeatures
+     * @see isFeaturePaused
+     */
+    var pauseExemptFeatureIds: Set<FeatureId> by DataStoreProperty(
+        stringSetPreferencesKey("${id}_exemptFeatureIds"), setOf()
+    )
+
+    /** All features a pause can suspend, i.e. every [PausableFeature], in UI order. */
+    val pausableFeatures: List<Feature>
+        get() = FeaturesProvider.featureList.filter { it is PausableFeature }
+
+    /**
+     * Whether [feature] is currently suspended by an active pause — true only while a pause is
+     * running, for pausable features the user has not exempted. Consulted by the accessibility
+     * service before dispatching events to a feature.
+     */
+    fun isFeaturePaused(feature: Feature): Boolean =
+        isPausing() && feature is PausableFeature && feature.id !in pauseExemptFeatureIds
+
+    /**
+     * Holds the time until the pause is over. See [endsAtText] for how the UI shows it.
      */
     var pauseUntil = 0L
+        private set
 
-    private val handler = Handler(Looper.getMainLooper())
-    private var unpauseRunnable: Runnable? = null
+    /** The end of the running pause as a time of day, e.g. "21:30:15". */
+    fun endsAtText(): String =
+        Instant.ofEpochMilli(pauseUntil).atZone(ZoneId.systemDefault()).toLocalTime()
+            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM))
 
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+
+    /**
+     * Fires when the pause expires on its own, so features restart and the notification/tile stop
+     * claiming a pause is still running (previously the stale "Resume" action would silently start
+     * a new pause).
+     */
+    private val autoResumeRunnable = Runnable {
+        kotlin.runCatching { if (!isPausing()) resume(BypassEnd.EXPIRED) }
+            .onFailure { Timber.e(it, "Could not end the pause") }
+    }
+
+    /**
+     * Called when the feature itself is deactivated or paused as a feature (NOT when the user
+     * presses the pause button — that is [beginPause]). A running pause must not survive the
+     * feature being switched off, otherwise DetoxDroid would stay paused with no way to resume.
+     */
     override fun onPause(context: Context) {
-        pauseUntil = System.currentTimeMillis() + pauseDuration
+        if (isPausing()) resume() else mainHandler.removeCallbacks(autoResumeRunnable)
+    }
+
+    /**
+     * Starts a user-initiated pause: all active features are suspended until [pauseUntil].
+     */
+    private fun beginPause(context: Context, duration: Long, type: BypassType) {
+        pauseUntil = System.currentTimeMillis() + duration
+        BypassLog.onPauseStarted(type, plannedEndAt = pauseUntil)
+        mainHandler.removeCallbacks(autoResumeRunnable)
+        mainHandler.postDelayed(autoResumeRunnable, duration + 250)
         Toast.makeText(
             context, context.getString(
                 R.string.app_quickSettingsTile_paused,
-                TimeUnit.MILLISECONDS.toMinutes(pauseDuration)
+                TimeUnit.MILLISECONDS.toMinutes(duration)
             ), Toast.LENGTH_SHORT
         ).show()
 
-        // Schedule a task to automatically resume after the pause duration
-        unpauseRunnable?.let { handler.removeCallbacks(it) } // Remove any previously scheduled runnable
-        unpauseRunnable = Runnable { resume() }.also {
-            // Post with a small buffer to ensure the pause time has definitely elapsed
-            handler.postDelayed(it, pauseDuration + 500)
-        }
+        // Update the foreground notification to reflect paused state
+        DetoxDroidAccessibilityService.instance?.updateForegroundNotification()
     }
 
     fun togglePause(context: Context) {
@@ -99,35 +163,88 @@ object PauseButtonFeature : Feature() {
             resume()
             return
         }
-        if (System.currentTimeMillis() - pauseUntil < timeBetweenPausesDuration) {
-            val timeUntilNextPauseInMinutes =
-                TimeUnit.MILLISECONDS.toMinutes(timeBetweenPausesDuration - (System.currentTimeMillis() - pauseUntil))
-            // ignore pause
-            Toast.makeText(context, R.string.app_quickSettingsTile_noPause, Toast.LENGTH_SHORT)
-                .show()
-            return
-        }
+        if (!isPauseAllowed(context)) return
         pauseFeatures(context)
+    }
+
+    /**
+     * Starts a pause of [duration] milliseconds from the home screen. Works whether or not the
+     * pause button itself is switched on, and leaves [pauseDuration] as configured.
+     */
+    fun pauseFor(context: Context, duration: Long) {
+        if (!isPauseAllowed(context)) return
+        beginPause(context, duration, BypassType.PAUSE_HOME)
+        suspendFeatures(context, stop = false)
+    }
+
+    /**
+     * Whether a pause may start now. If a brake or the minimum time between pauses speaks against
+     * it, the user is told so.
+     */
+    private fun isPauseAllowed(context: Context): Boolean {
+        if (EmergencyBrakeFeature.isBraking()) {
+            // a pause would undo the brake with one tap, which is the tap it was pulled against
+            Toast.makeText(
+                context,
+                context.getString(R.string.feature_brake_noPause, EmergencyBrakeFeature.endsAtText()),
+                Toast.LENGTH_SHORT
+            ).show()
+            return false
+        }
+        val timeSincePauseEnd = System.currentTimeMillis() - pauseUntil
+        if (pauseUntil > 0 && timeSincePauseEnd < timeBetweenPausesDuration) {
+            // ignore pause and tell the user how long they have to wait (rounded up)
+            val minutesUntilNextPause =
+                (timeBetweenPausesDuration - timeSincePauseEnd + OneMinuteInMs - 1) / OneMinuteInMs
+            Toast.makeText(
+                context,
+                context.getString(R.string.app_quickSettingsTile_noPause, minutesUntilNextPause),
+                Toast.LENGTH_SHORT
+            ).show()
+            return false
+        }
+        return true
     }
 
     fun pauseFeatures(context: Context, stop: Boolean = false) {
         if (!isActivated && !stop) return
-        FeaturesProvider.featureList.forEach {
-            if ((stop && it == this) || !it.isActive()) return@forEach // call onPause() only for active features
-            it.onPause(context)
-        }
-        DetoxDroidAccessibilityService.updateState()
+        if (!stop) beginPause(context, pauseDuration, BypassType.PAUSE_QUICK) // a user pause; a stop just suspends the features
+        suspendFeatures(context, stop)
     }
 
-    fun resume() {
-        unpauseRunnable?.let { handler.removeCallbacks(it) } // Cancel the scheduled auto-resume task
-        unpauseRunnable = null
-        pauseUntil = 0
-        DetoxDroidAccessibilityService.instance.takeIf { it != null }?.let { service ->
-            // call onStart() for all active features if we have an instance of the service
-            FeaturesProvider.activeFeatures.onEach { it.onStart(service) }
+    private fun suspendFeatures(context: Context, stop: Boolean) {
+        FeaturesProvider.featureList.forEach {
+            // call onPause() only for active features; this feature manages itself via beginPause
+            if (it == this || !it.isActive()) return@forEach
+            // a user pause leaves exempt features running; a full stop suspends everything
+            if (!stop && it.id in pauseExemptFeatureIds) return@forEach
+            it.onPause(context)
+        }
+        // a paused DetoxDroid sees no app switches that could end a budget's session later
+        Rules.onNothingInFront()
+        DetoxDroidAccessibilityService.updateState()
+        ColorTimeTracker.look()
+    }
+
+    /** Ends the pause. [reason] is for the bypass log. */
+    fun resume(reason: BypassEnd = BypassEnd.RESUMED) {
+        BypassLog.onPauseEnded(reason)
+        // keep the actual end of the pause so the "minimum time between pauses" cooldown starts
+        // from the resume instead of being skipped entirely
+        pauseUntil = pauseUntil.coerceAtMost(System.currentTimeMillis())
+        mainHandler.removeCallbacks(autoResumeRunnable)
+        DetoxDroidAccessibilityService.instance?.let { service ->
+            // restart the features the pause suspended; exempt features were never paused
+            FeaturesProvider.activeFeatures.forEach {
+                if (it.id in pauseExemptFeatureIds) return@forEach
+                it.onStart(service)
+            }
+            // Update the foreground notification to reflect resumed state
+            service.updateForegroundNotification()
         }
         DetoxDroidAccessibilityService.updateState()
+        // the app in front counts again, and the features judge it as if it had just come up
+        Rules.reevaluateForeground()
     }
 
     fun isPausing(): Boolean {

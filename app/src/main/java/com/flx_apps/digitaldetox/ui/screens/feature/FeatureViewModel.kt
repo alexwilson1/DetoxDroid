@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.core.os.bundleOf
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.flx_apps.digitaldetox.feature_types.Feature
 import com.flx_apps.digitaldetox.feature_types.FeatureId
@@ -24,8 +25,12 @@ import javax.inject.Inject
  * view model.
  */
 abstract class FeatureViewModelFactory {
+    /**
+     * @param featureId the id of the feature, or of the group whose list or schedule the view
+     * model is for
+     */
     @Composable
-    inline fun <reified T : FeatureViewModel> withFeatureId(featureId: FeatureId): T {
+    inline fun <reified T : ViewModel> withFeatureId(featureId: String): T {
         Timber.d("withFeatureId: $featureId")
         return hiltViewModel(defaultArguments = bundleOf("featureId" to featureId))
     }
@@ -41,10 +46,6 @@ open class FeatureViewModel @Inject constructor(
 ) : AndroidViewModel(application) {
     companion object : FeatureViewModelFactory()
 
-    init {
-        Timber.d("savedStateHandle: $savedStateHandle")
-    }
-
     private val featureId: String = savedStateHandle["featureId"]!!
     val feature: Feature = FeaturesProvider.getFeatureById(featureId)!!
 
@@ -52,6 +53,10 @@ open class FeatureViewModel @Inject constructor(
     val featureIsActive: StateFlow<Boolean> = _featureIsActive
 
     private val _snackbarState = FeatureScreenSnackbarStateProvider.snackbarState
+
+    init {
+        Timber.d("savedStateHandle: $savedStateHandle")
+    }
 
     /**
      * Checks if the feature needs permissions to be activated and if the app has the permissions.
@@ -63,17 +68,25 @@ open class FeatureViewModel @Inject constructor(
     }
 
     /**
-     * Toggles the active state of the feature.
+     * Toggles the active state of the feature. Missing permissions only block *activation* —
+     * deactivating must always work, even if the permission was revoked in the meantime.
      * @return The new active state of the feature or null if the necessary permissions are missing
      */
     internal fun toggleFeatureActive(): Boolean? {
-        if (activationNeedsPermission()) {
+        if (!feature.isActivated && activationNeedsPermission()) {
             return null
         }
         feature.isActivated = !feature.isActivated
         _featureIsActive.value = feature.isActivated
         FeaturesProvider.startOrStopFeature(feature)
         return feature.isActivated
+    }
+
+    /**
+     * Syncs the UI state with the current [feature.isActivated] value without toggling it.
+     */
+    fun refreshActiveState() {
+        _featureIsActive.value = feature.isActivated
     }
 
     fun showSnackbar(

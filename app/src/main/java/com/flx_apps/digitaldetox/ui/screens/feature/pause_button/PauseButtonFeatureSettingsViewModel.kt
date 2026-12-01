@@ -1,14 +1,20 @@
 package com.flx_apps.digitaldetox.ui.screens.feature.pause_button
 
 import android.app.Application
-import android.content.Intent
-import android.provider.Settings
+import android.os.Build
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.AndroidViewModel
-import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.R
+import com.flx_apps.digitaldetox.feature_types.Feature
+import com.flx_apps.digitaldetox.feature_types.FeatureId
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
+import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
+import com.flx_apps.digitaldetox.system_integration.PauseTileService
+import com.flx_apps.digitaldetox.util.offerQuickSettingsTile
+import com.flx_apps.digitaldetox.util.NotificationHelper
+import com.flx_apps.digitaldetox.util.NavigationUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +26,7 @@ import javax.inject.Inject
  * We use an enum, as only one dialog can be shown at a time.
  */
 enum class PauseButtonFeatureSettingsViewModelDialog {
-    NONE, PAUSE_DURATION, TIME_BETWEEN_PAUSES_DURATION, PICK_HARDWARE_KEY
+    NONE, PAUSE_DURATION, TIME_BETWEEN_PAUSES_DURATION, PICK_HARDWARE_KEY, AFFECTED_FEATURES
 }
 
 /**
@@ -53,6 +59,27 @@ class PauseButtonFeatureSettingsViewModel @Inject constructor(application: Appli
 
     private val _hardwareKey = MutableStateFlow(PauseButtonFeature.hardwareKey)
     val hardwareKey = _hardwareKey.asStateFlow()
+
+    /** All features a pause can affect (every [com.flx_apps.digitaldetox.feature_types.PausableFeature]). */
+    val pausableFeatures: List<Feature> = PauseButtonFeature.pausableFeatures
+
+    /** The features a pause should NOT affect (kept running through a pause). */
+    private val _pauseExemptFeatureIds = MutableStateFlow(PauseButtonFeature.pauseExemptFeatureIds)
+    val pauseExemptFeatureIds = _pauseExemptFeatureIds.asStateFlow()
+
+    /**
+     * Sets whether a pause affects [featureId]. Affected features are suspended during a pause;
+     * unaffected ones keep running. Persisted as an exclusion set on [PauseButtonFeature].
+     */
+    fun setFeatureAffectedByPause(featureId: FeatureId, affected: Boolean) {
+        val newExempt = if (affected) {
+            _pauseExemptFeatureIds.value - featureId
+        } else {
+            _pauseExemptFeatureIds.value + featureId
+        }
+        PauseButtonFeature.pauseExemptFeatureIds = newExempt
+        _pauseExemptFeatureIds.value = newExempt
+    }
 
     private val _newHardwareKeySelection = MutableStateFlow(KeyEvent.KEYCODE_UNKNOWN)
     val newHardwareKeySelection = _newHardwareKeySelection.asStateFlow()
@@ -110,11 +137,13 @@ class PauseButtonFeatureSettingsViewModel @Inject constructor(application: Appli
      * @param newHardwareKeyCode The new hardware key code.
      */
     fun hideHardwareKeyDialog(newHardwareKeyCode: Int? = null) {
-        DetoxDroidAccessibilityService.instance?.onKeyEventListener = null
         if (newHardwareKeyCode != null) {
             _hardwareKey.value = newHardwareKeyCode
             PauseButtonFeature.hardwareKey = newHardwareKeyCode
         }
+        // clear the listener only after the key is persisted — its setter re-evaluates whether
+        // the service still needs to filter hardware key events at all
+        DetoxDroidAccessibilityService.instance?.onKeyEventListener = null
         setVisibilityOfDialog(PauseButtonFeatureSettingsViewModelDialog.NONE)
     }
 
@@ -123,8 +152,22 @@ class PauseButtonFeatureSettingsViewModel @Inject constructor(application: Appli
      * Opens the Android settings for setting the assistant app.
      */
     fun callAndroidAssistantSettings() {
-        getApplication<Application>().startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        })
+        NavigationUtil.openVoiceInputSettings(getApplication())
     }
+
+    /**
+     * Opens the Android notification settings for the service channel.
+     */
+    fun openNotificationSettings() {
+        NotificationHelper.openNotificationSettings(getApplication())
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun requestAddQuickSettingsTile() = offerQuickSettingsTile(
+        getApplication(),
+        PauseTileService::class.java,
+        R.string.app_quickSettingsTile,
+        R.drawable.ic_launcher_foreground_outlined,
+        R.string.feature_pause_fromQuickSettings_alreadyAdded
+    )
 }

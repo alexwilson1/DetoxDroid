@@ -1,20 +1,61 @@
 package com.flx_apps.digitaldetox.ui.screens.feature.grayscale_apps
 
-import androidx.lifecycle.ViewModel
-import com.flx_apps.digitaldetox.feature_types.AppExceptionListType
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
+import com.flx_apps.digitaldetox.features.MinScreenFilterIntensity
+import com.flx_apps.digitaldetox.features.ScreenFilterEffects
+import com.flx_apps.digitaldetox.features.ScreenFilterMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 
 /**
  * The view model for the grayscale apps feature settings tile.
  */
 @HiltViewModel
-class GrayscaleAppsFeatureSettingsViewModel @Inject constructor() : ViewModel() {
+class GrayscaleAppsFeatureSettingsViewModel @Inject constructor(application: Application) :
+    AndroidViewModel(application) {
+    /**
+     * Whether the system color filter is switched to grayscale.
+     * @see GrayscaleAppsFeature.systemGrayscale
+     */
+    private var _systemGrayscale: MutableStateFlow<Boolean> =
+        MutableStateFlow(GrayscaleAppsFeature.systemGrayscale)
+    val systemGrayscale: StateFlow<Boolean> = _systemGrayscale
+
+    /**
+     * Whether the screen filter is in use, with [ScreenFilterMode.AUTO] already resolved.
+     * @see GrayscaleAppsFeature.isScreenFilterEnabled
+     */
+    private var _screenFilterEnabled: MutableStateFlow<Boolean> =
+        MutableStateFlow(GrayscaleAppsFeature.isScreenFilterEnabled(application))
+    val screenFilterEnabled: StateFlow<Boolean> = _screenFilterEnabled
+
+    /**
+     * The strength of the screen filter in percent.
+     * @see GrayscaleAppsFeature.screenFilterIntensity
+     */
+    private var _screenFilterIntensity: MutableStateFlow<Int> =
+        MutableStateFlow(GrayscaleAppsFeature.screenFilterIntensity)
+    val screenFilterIntensity: StateFlow<Int> = _screenFilterIntensity
+
+    /**
+     * Which halves of the screen filter are switched on.
+     * @see GrayscaleAppsFeature.screenFilterEffects
+     */
+    private var _screenFilterEffects: MutableStateFlow<ScreenFilterEffects> =
+        MutableStateFlow(GrayscaleAppsFeature.screenFilterEffects)
+    val screenFilterEffects: StateFlow<ScreenFilterEffects> = _screenFilterEffects
+
+    /**
+     * Whether the sheet with the screen filter details is shown.
+     */
+    private var _showScreenFilterSheet: MutableStateFlow<Boolean> = MutableStateFlow(false)
+    val showScreenFilterSheet: StateFlow<Boolean> = _showScreenFilterSheet
+
     /**
      * Whether the extra dim feature is activated.
      * @see GrayscaleAppsFeature.extraDim
@@ -32,30 +73,85 @@ class GrayscaleAppsFeatureSettingsViewModel @Inject constructor() : ViewModel() 
     val ignoreNonFullScreenApps: StateFlow<Boolean> = _ignoreNonFullScreenApps
 
     /**
-     * The allowed daily color screen time *in minutes*.
-     * @see GrayscaleAppsFeature.allowedDailyColorScreenTime
+     * Re-reads every switch on this screen from the feature. Called when the screen comes back,
+     * because the WRITE_SECURE_SETTINGS permission can have arrived in the meantime and
+     * [ScreenFilterMode.AUTO] resolves against it.
      */
-    private var _allowedDailyColorScreenTime: MutableStateFlow<Long> =
-        MutableStateFlow(GrayscaleAppsFeature.allowedDailyColorScreenTime.milliseconds.inWholeMinutes)
-    val allowedDailyColorScreenTime: StateFlow<Long> = _allowedDailyColorScreenTime
+    fun refreshFromFeature(context: Context) {
+        _systemGrayscale.value = GrayscaleAppsFeature.systemGrayscale
+        _extraDimActivated.value = GrayscaleAppsFeature.extraDim
+        _screenFilterEnabled.value = GrayscaleAppsFeature.isScreenFilterEnabled(context)
+        _screenFilterIntensity.value = GrayscaleAppsFeature.screenFilterIntensity
+        _screenFilterEffects.value = GrayscaleAppsFeature.screenFilterEffects
+    }
 
     /**
-     * Whether the dialog to set the allowed daily color screen time should be shown.
+     * Turns the system grayscale filter on or off. The feature itself stays activated: it can run
+     * on the screen filter alone.
      */
-    private var _showAllowedDailyColorScreenTimeDialog: MutableStateFlow<Boolean> =
-        MutableStateFlow(false)
-    val showAllowedDailyColorScreenTimeDialog: StateFlow<Boolean> =
-        _showAllowedDailyColorScreenTimeDialog
+    fun toggleSystemGrayscale(): Boolean {
+        GrayscaleAppsFeature.systemGrayscale = !GrayscaleAppsFeature.systemGrayscale
+        _systemGrayscale.value = GrayscaleAppsFeature.systemGrayscale
+        return refreshEffects()
+    }
 
-    private val _appExceptionListType = MutableStateFlow(GrayscaleAppsFeature.appExceptionListType)
-    val appExceptionListType: StateFlow<AppExceptionListType> = _appExceptionListType
+    /**
+     * Turns the screen filter on or off. Either way the choice is stored explicitly, so it sticks
+     * when the WRITE_SECURE_SETTINGS permission arrives later.
+     */
+    fun toggleScreenFilter(): Boolean {
+        val enabled = !_screenFilterEnabled.value
+        GrayscaleAppsFeature.screenFilterMode =
+            if (enabled) ScreenFilterMode.ON else ScreenFilterMode.OFF
+        _screenFilterEnabled.value = enabled
+        return refreshEffects()
+    }
+
+    /**
+     * Picks the shade, the blur, or both.
+     */
+    fun setScreenFilterEffects(effects: ScreenFilterEffects) {
+        GrayscaleAppsFeature.screenFilterEffects = effects
+        _screenFilterEffects.value = effects
+        refreshEffects()
+    }
+
+    /**
+     * Sets the screen filter strength in percent.
+     */
+    fun setScreenFilterIntensity(percent: Int) {
+        val value = percent.coerceIn(MinScreenFilterIntensity, 100)
+        GrayscaleAppsFeature.screenFilterIntensity = value
+        _screenFilterIntensity.value = value
+        refreshEffects()
+    }
+
+    /**
+     * Drops the effects that are currently applied, so a setting the user just changed takes hold
+     * immediately instead of at the next app switch. With every effect switched off the gray step
+     * does nothing; the group screens say so where the step is on.
+     * @return whether the feature's own activation state changed, which the groups decide now, so
+     * never
+     */
+    private fun refreshEffects(): Boolean {
+        GrayscaleAppsFeature.refreshEffects(getApplication())
+        return false
+    }
+
+    /**
+     * Sets whether the sheet with the screen filter details is shown.
+     */
+    fun setShowScreenFilterSheet(show: Boolean) {
+        _showScreenFilterSheet.value = show
+    }
 
     /**
      * Toggles the extra dim setting.
      */
-    fun toggleExtraDim() {
+    fun toggleExtraDim(): Boolean {
         GrayscaleAppsFeature.extraDim = !GrayscaleAppsFeature.extraDim
         _extraDimActivated.value = GrayscaleAppsFeature.extraDim
+        return refreshEffects()
     }
 
     /**
@@ -66,27 +162,4 @@ class GrayscaleAppsFeatureSettingsViewModel @Inject constructor() : ViewModel() 
         _ignoreNonFullScreenApps.value = GrayscaleAppsFeature.ignoreNonFullScreenApps
     }
 
-    /**
-     * Sets whether the dialog to set the allowed daily color screen time should be shown.
-     * @return whether the dialog can be shown (i.e. whether the user has given the permission to
-     * access usage stats)
-     */
-    fun setShowAllowedDailyColorScreenTimeDialog(show: Boolean): Boolean {
-        _showAllowedDailyColorScreenTimeDialog.value = show
-        return true
-    }
-
-    /**
-     * Sets the allowed daily color screen time in minutes.
-     */
-    fun setAllowedDailyColorScreenTime(minutes: Long) {
-        GrayscaleAppsFeature.allowedDailyColorScreenTime =
-            minutes.minutes.inWholeMilliseconds // convert to milliseconds
-        _allowedDailyColorScreenTime.value = minutes
-    }
-
-    fun setAppExceptionListType(type: AppExceptionListType) {
-        GrayscaleAppsFeature.appExceptionListType = type
-        _appExceptionListType.value = type
-    }
 }

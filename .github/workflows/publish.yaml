@@ -7,6 +7,14 @@ on:
         description: 'Force version bump type (patch, minor, major)'
         required: false
         default: ''
+      reuse-changelog:
+        description: "Hotfix: the store changelog carries the previous release notes over, under this release's own"
+        type: boolean
+        default: false
+
+# the release pushes its version bump and tag, and creates the GitHub release
+permissions:
+  contents: write
 
 jobs:
   build-and-release:
@@ -59,92 +67,59 @@ jobs:
 
       - name: Determine version bump
         id: version
+        env:
+          FORCE_BUMP: ${{ github.event.inputs.force-bump }}
         run: |
-          echo "Determining version bump..."
-          
-          # Get the latest tag, or an empty string if none exist
-          echo "Checking for existing git tags..."
-          latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-          echo "Latest tag (if any): $latest_tag"
-
-          # Determine the commit range for analysis
-          echo "Determining commit range for analysis..."
-          if [ -z "$latest_tag" ]; then
-            # No tags exist, so analyze all commits for the first release
-            commit_range="HEAD"
-            # Set a base version for the very first run
-            latest_version="0.0.0"
-            echo "No existing tags found, using base version: $latest_version"
-          else
-            # Analyze commits since the last tag
-            commit_range="$latest_tag..HEAD"
-            latest_version=${latest_tag#v}
-            echo "Found tag $latest_tag, extracted version: $latest_version"
-          fi
-          echo "Analyzing commits in range: $commit_range"
+          # Get the latest tag
+          latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          echo "Latest tag: $latest_tag"
           
           # Parse semantic version
-          echo "Parsing version components from: $latest_version"
-          major=$(echo "$latest_version" | cut -d. -f1)
-          minor=$(echo "$latest_version" | cut -d. -f2)
-          patch=$(echo "$latest_version" | cut -d. -f3)
-          echo "Parsed version - Major: $major, Minor: $minor, Patch: $patch"
+          latest_version=${latest_tag#v}
+          IFS='.' read -r major minor patch <<< "$latest_version"
+          previous_version_code=$((major * 10000 + minor * 100 + patch))
           
           # Default bump type based on conventional commits
           bump_type="patch"  # Default to patch
-          echo "Default bump type set to: $bump_type"
           
           # Check for force bump input
-          if [ -n "${{ github.event.inputs.force-bump }}" ]; then
-            bump_type="${{ github.event.inputs.force-bump }}"
-            echo "Force bump detected: $bump_type"
+          if [ -n "$FORCE_BUMP" ]; then
+            bump_type="$FORCE_BUMP"
           else
-            # Get conventional commits from the determined range
-            echo "Analyzing commit messages for conventional commit patterns..."
-            commits=$(git log $commit_range --pretty=format:"%s")
-            echo "Found $(echo "$commits" | wc -l) commits to analyze"
-          
-            echo "Checking for feature commits..."
-            if echo "$commits" | grep -q "^feat\|^feat("; then
-              bump_type="minor"
-              echo "Feature commit detected. Bumping to minor version."
-            fi
-          
-            echo "Checking for breaking changes..."
-            if echo "$commits" | grep -q "^BREAKING CHANGE\|^feat!:\|^fix!:"; then
+            # Get conventional commit lines from subjects + bodies since last tag
+            conventional_lines=$(
+              git log $latest_tag..HEAD --pretty=format:"%B" \
+                | sed -E 's/^[[:space:]]*[-*][[:space:]]*//' \
+                | sed -E 's/^[[:space:]]+//'
+            )
+
+            if echo "$conventional_lines" | grep -Eq '^BREAKING CHANGE:|^(feat|fix)(\([^)]*\))?!:'; then
               bump_type="major"
-              echo "Breaking change detected. Bumping to major version."
+            elif echo "$conventional_lines" | grep -Eq '^feat(\([^)]*\))?:'; then
+              bump_type="minor"
             fi
           fi
           
-          echo "Final bump type determined: $bump_type"
-          
           # Increment version based on bump type
-          echo "Incrementing version numbers..."
           if [ "$bump_type" = "patch" ]; then
-            echo "Incrementing patch version from $patch to $((patch + 1))"
             patch=$((patch + 1))
           elif [ "$bump_type" = "minor" ]; then
-            echo "Incrementing minor version from $minor to $((minor + 1)) and resetting patch to 0"
             minor=$((minor + 1))
             patch=0
           elif [ "$bump_type" = "major" ]; then
-            echo "Incrementing major version from $major to $((major + 1)) and resetting minor/patch to 0"
             major=$((major + 1))
             minor=0
             patch=0
           fi
           
           # Calculate version code (e.g., 10203 for 1.2.3)
-          echo "Calculating version code..."
           version_code=$((major * 10000 + minor * 100 + patch))
-          echo "Calculated version code: $version_code"
           
           # Set outputs
           new_version="$major.$minor.$patch"
-          echo "Setting environment variables..."
           echo "NEW_VERSION=$new_version" >> $GITHUB_ENV
           echo "VERSION_CODE=$version_code" >> $GITHUB_ENV
+          echo "PREVIOUS_VERSION_CODE=$previous_version_code" >> $GITHUB_ENV
           echo "BUMP_TYPE=$bump_type" >> $GITHUB_ENV
           
           echo "New version: v$new_version"
@@ -178,9 +153,6 @@ jobs:
 
       - name: Generate changelog
         run: |
-          # Create F-Droid compatible changelog directory structure
-          mkdir -p fastlane/metadata/android/en-US/changelogs
-          
           # Determine the range for changelog
           latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
           
@@ -194,52 +166,141 @@ jobs:
           
           echo "Generating changelog based on commits in $git_range"
           
-          changelog_file="fastlane/metadata/android/en-US/changelogs/$VERSION_CODE.txt"
+          # the full notes go into the GitHub release, F-Droid gets them trimmed in the next step
+          changelog_file="$RUNNER_TEMP/release-notes.md"
+          conventional_lines=$(
+            git log $git_range --pretty=format:"%B" \
+              | sed -E 's/^[[:space:]]*[-*][[:space:]]*//' \
+              | sed -E 's/^[[:space:]]+//'
+          )
           
           echo "### Release v$NEW_VERSION" > "$changelog_file"
           echo "" >> "$changelog_file"
           
           # Handle Breaking Changes
-          breaking_changes=$(git log $git_range --pretty=format:"%s" | grep -E "^BREAKING CHANGE|^feat!|^fix!" | sed -E "s/^(BREAKING CHANGE|feat!|fix!)(\(.*\))?: //" | sed 's/^/- /' || true)
+          breaking_changes=$(echo "$conventional_lines" | grep -E '^BREAKING CHANGE:|^(feat|fix)(\([^)]*\))?!:' | sed -E 's/^BREAKING CHANGE:[[:space:]]*/- /; s/^(feat|fix)(\([^)]*\))?!:[[:space:]]*/- /' | awk '!seen[$0]++' || true)
           if [ -n "$breaking_changes" ]; then
             echo "⚠️ BREAKING CHANGES" >> "$changelog_file"
             echo "$breaking_changes" >> "$changelog_file"
             echo "" >> "$changelog_file"
           fi
-
+          
           # Handle Features
-          features=$(git log $git_range --pretty=format:"%s" | grep -E "^feat(\(.*\))?:" | sed -E "s/^feat(\(.*\))?: //" | sed 's/^/- /' || true)
-              if [ -n "$features" ]; then
-                echo "✨ New Features" >> "$changelog_file"
-                echo "$features" >> "$changelog_file"
-                echo "" >> "$changelog_file"
-              fi
+          features=$(echo "$conventional_lines" | grep -E '^feat(\([^)]*\))?:' | sed -E 's/^feat(\([^)]*\))?:[[:space:]]*/- /' | awk '!seen[$0]++' || true)
+          if [ -n "$features" ]; then
+            echo "✨ New Features" >> "$changelog_file"
+            echo "$features" >> "$changelog_file"
+            echo "" >> "$changelog_file"
+          fi
           
           # Handle Bug Fixes
-          fixes=$(git log $git_range --pretty=format:"%s" | grep -E "^fix(\(.*\))?:" | sed -E "s/^fix(\(.*\))?: //" | sed 's/^/- /' || true)
-              if [ -n "$fixes" ]; then
-                echo "🐛 Bug Fixes" >> "$changelog_file"
-                echo "$fixes" >> "$changelog_file"
-                echo "" >> "$changelog_file"
-              fi
+          fixes=$(echo "$conventional_lines" | grep -E '^fix(\([^)]*\))?:' | sed -E 's/^fix(\([^)]*\))?:[[:space:]]*/- /' | awk '!seen[$0]++' || true)
+          if [ -n "$fixes" ]; then
+            echo "🐛 Bug Fixes" >> "$changelog_file"
+            echo "$fixes" >> "$changelog_file"
+            echo "" >> "$changelog_file"
+          fi
           
-              # Show the changelog
-              cat "$changelog_file"
-      
+          # Show the changelog
+          cat "$changelog_file"
+
+      # The GitHub release above is the record of what each version changed. The store changelog
+      # is what someone updating reads, and the client shows only the current version's file, so
+      # a hotfix may carry the notes of the release it repairs along underneath its own: whoever
+      # skips straight to the hotfix would otherwise never see them.
+      - name: Trim the changelog for F-Droid
+        env:
+          REUSE_CHANGELOG: ${{ github.event.inputs.reuse-changelog }}
+        run: |
+          changelogs=fastlane/metadata/android/en-US/changelogs
+          previous=""
+          if [ "$REUSE_CHANGELOG" = "true" ]; then
+            previous="$changelogs/$PREVIOUS_VERSION_CODE.txt"
+            if [ ! -f "$previous" ]; then
+              echo "::error::nothing to carry over, $previous does not exist"
+              exit 1
+            fi
+          fi
+          python3 - "$RUNNER_TEMP/release-notes.md" "$changelogs/$VERSION_CODE.txt" \
+            ${previous:+"$previous"} <<'PY'
+          import pathlib, sys
+
+          src, out = (pathlib.Path(arg) for arg in sys.argv[1:3])
+          previous = pathlib.Path(sys.argv[3]) if len(sys.argv) > 3 else None
+
+          # The notes open with a "### Release" heading. What follows is a section header
+          # ("New Features") per group, then its "- " items.
+          def parse(path):
+              heading, sections = None, []
+              for line in path.read_text(encoding='utf-8').splitlines():
+                  if line.startswith('### '):
+                      heading = line
+                  elif line.startswith('- '):
+                      if sections:
+                          sections[-1][1].append(line)
+                  elif line.strip():
+                      sections.append([line, []])
+              return heading, sections
+
+          heading, own = parse(src)
+          sections = own
+
+          # The previous notes give the order of the sections and this release's items lead in
+          # each, so they are the last to be trimmed away.
+          if previous is not None:
+              sections = parse(previous)[1]
+              for header, items in own:
+                  section = next((s for s in sections if s[0] == header), None)
+                  if section is None:
+                      section = [header, []]
+                      sections.append(section)
+                  section[1] = items + [item for item in section[1] if item not in items]
+
+          def render():
+              groups = ['\n'.join([header] + items) for header, items in sections if items]
+              return '\n\n'.join([heading] * (heading is not None) + groups) + '\n'
+
+          # counted in UTF-16 units, so an emoji outside the basic plane counts twice
+          def length(text):
+              return len(text.encode('utf-16-le')) // 2
+
+          # F-Droid takes changelogs of up to 500 characters. Trim by dropping the last item of
+          # whichever section currently has the most, so every section keeps an entry for as long
+          # as it can and no header is ever left standing alone. Breaking changes go last.
+          budget = 500
+          while length(render()) > budget:
+              filled = [section for section in sections if section[1]]
+              if not filled:
+                  break
+              trimmable = [s for s in filled if 'BREAKING' not in s[0]] or filled
+              max(trimmable, key=lambda section: len(section[1]))[1].pop()
+          text = render()
+
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(text, encoding='utf-8')
+          print(f'{length(text)} characters\n---\n{text}')
+          PY
+
       - name: Decode Keystore
-        run: echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > release.keystore
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: printf '%s' "$SIGNING_KEY" | base64 --decode > release.keystore
 
       - name: Build and Sign Release APK
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleFossRelease
         env:
           SIGNING_STORE_FILE: "release.keystore"
           SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+      - name: Remove the keystore
+        if: always()
+        run: rm -f release.keystore
+
       - name: Rename signed APK
         run: |
-          mv app/build/outputs/apk/release/app-release.apk ./app-v${{ env.NEW_VERSION }}.apk
+          mv app/build/outputs/apk/foss/release/app-foss-release.apk ./app-v${{ env.NEW_VERSION }}.apk
 
       - name: Create Git tag
         run: |
@@ -253,11 +314,9 @@ jobs:
           git push
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: v${{ env.NEW_VERSION }}
-          name: Release v${{ env.NEW_VERSION }}
-          body_path: fastlane/metadata/android/en-US/changelogs/${{ env.VERSION_CODE }}.txt
-          files: ./app-v${{ env.NEW_VERSION }}.apk
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$NEW_VERSION" "./app-v$NEW_VERSION.apk" \
+            --title "Release v$NEW_VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

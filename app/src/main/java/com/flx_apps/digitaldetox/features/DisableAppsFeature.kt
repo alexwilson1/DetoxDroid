@@ -1,35 +1,48 @@
 package com.flx_apps.digitaldetox.features
 
+import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.Composable
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.data.DataStorePropertyTransformer
-import com.flx_apps.digitaldetox.feature_types.AppExceptionListType
+import com.flx_apps.digitaldetox.feature_types.BrakeAwareFeature
 import com.flx_apps.digitaldetox.feature_types.Feature
 import com.flx_apps.digitaldetox.feature_types.FeatureTexts
+import com.flx_apps.digitaldetox.feature_types.LockableFeature
 import com.flx_apps.digitaldetox.feature_types.NeedsDrawOverlayPermissionFeature
 import com.flx_apps.digitaldetox.feature_types.NeedsPermissionsFeature
 import com.flx_apps.digitaldetox.feature_types.OnAppOpenedSubscriptionFeature
 import com.flx_apps.digitaldetox.feature_types.OnScreenTurnedOffSubscriptionFeature
-import com.flx_apps.digitaldetox.feature_types.ScreenTimeTrackingFeature
-import com.flx_apps.digitaldetox.feature_types.SupportsAppExceptionsFeature
+import com.flx_apps.digitaldetox.feature_types.PausableFeature
+import com.flx_apps.digitaldetox.rules.RuleGroups
+import com.flx_apps.digitaldetox.rules.Rules
+import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidDeviceAdminReceiver
 import com.flx_apps.digitaldetox.system_integration.OverlayService
 import com.flx_apps.digitaldetox.ui.screens.feature.disable_apps.AppDisabledOverlayService
 import com.flx_apps.digitaldetox.ui.screens.feature.disable_apps.DisableAppsFeatureSettingsSection
+import com.flx_apps.digitaldetox.ui.screens.feature.disable_apps.WaitBeforeOpeningActivity
+import com.flx_apps.digitaldetox.util.DailyAppCounter
+import com.flx_apps.digitaldetox.websites.Websites
 import timber.log.Timber
 
 /**
- * The [DisableAppsFeature] can either deactivate apps or block them.
- * For deactivating apps, the app needs to have DEVICE_ADMIN permission.
- * For blocking apps, the app needs to have SYSTEM_ALERT_WINDOW permission.
+ * How a locked app is kept out of reach.
+ *
+ * [BLOCK] draws a screen over it and needs the overlay permission, which anyone can grant.
+ * [DEACTIVATE] hides it outright and needs device owner, which a phone with any account on it
+ * cannot give, so for most people it is not an option at all.
  * @see NeedsPermissionsFeature
  * @see android.Manifest.permission.SYSTEM_ALERT_WINDOW
  * @see android.Manifest.permission.BIND_DEVICE_ADMIN
@@ -41,15 +54,17 @@ enum class DisableAppsMode {
 val DisableAppsFeatureId = Feature.createId(DisableAppsFeature::class.java)
 
 /**
- * This feature can disable apps. If DetoxDroid has DEVICE_ADMIN permission, it can completely
- * deactivate apps, so they are not visible in the launcher anymore. Otherwise it can only make
- * them unusable by showing a warning screen when the user tries to open them.
+ * Runs the wait and the lock steps of the groups (see [com.flx_apps.digitaldetox.rules.Step]).
+ * Which apps and websites, when, and after how much use is the groups' business; what happens then
+ * is decided here: a wait screen before an open, and once a group's lock has taken hold a block
+ * screen or a hidden launcher icon, depending on [operationMode].
+ *
+ * The feature is on whenever a switched-on group uses one of its steps.
  */
 object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
     OnScreenTurnedOffSubscriptionFeature,
-    SupportsAppExceptionsFeature by SupportsAppExceptionsFeature.Impl(DisableAppsFeatureId),
     NeedsPermissionsFeature by NeedsDrawOverlayPermissionFeature(),
-    ScreenTimeTrackingFeature by ScreenTimeTrackingFeature.Impl(DisableAppsFeatureId) {
+    LockableFeature, PausableFeature, BrakeAwareFeature {
     override val texts: FeatureTexts = FeatureTexts(
         title = R.string.feature_disableApps,
         subtitle = R.string.feature_disableApps_subtitle,
@@ -60,26 +75,41 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
         DisableAppsFeatureSettingsSection()
     }
 
-    /**
-     * The [DisableAppsFeature] supports only the [AppExceptionListType.ONLY_LIST] type, as it is
-     * only possible to configure apps that are to be disabled.
-     */
-    override val listTypes: List<AppExceptionListType>
-        get() = listOf(
-            AppExceptionListType.ONLY_LIST
-        )
+    /** On while any switched-on group waits or locks; the groups are the switch. */
+    override var isActivated: Boolean
+        get() = Rules.usesFeature(this)
+        set(@Suppress("UNUSED_PARAMETER") value) {}
 
     /**
-     * The allowed daily screen time in milliseconds. If the user has already used more screen time
-     * than this value, the apps will be disabled. If the value is 0, the apps will always be
-     * disabled, while the feature and DetoxDroid are active.
+     * The apps the user has sat out the wait for since the screen last turned on. They open right
+     * away until then, so switching back and forth between apps doesn't cost a wait every time,
+     * while picking the phone up again does.
      */
-    var allowedDailyScreenTime: Long by DataStoreProperty(
-        longPreferencesKey("${id}_allowedDailyScreenTime"), 0L
-    )
+    private val waitedForApps = mutableSetOf<String>()
 
     /**
-     * The operation mode of the feature. By default, it is set to [DisableAppsMode.BLOCK], because
+     * Lets [packageName] open without a wait until the screen turns off. Called when the user has
+     * waited and chooses to open the app.
+     */
+    fun skipWaitUntilScreenOff(packageName: String) {
+        waitedForApps += packageName
+        BypassLog.onLetThrough(BypassType.WAIT_OPENED, packageName)
+    }
+
+    /**
+     * A website the user chose not to wait for. Leaving the wait screen returns to the browser, and
+     * when the browser shows that website again right then, it goes back from it instead of
+     * starting the wait over.
+     */
+    private var leavingWebsite: String? = null
+
+    /** Called when the user leaves the wait for the website [entry], see [leavingWebsite]. */
+    fun leaveWebsiteOnReturn(entry: String) {
+        leavingWebsite = entry
+    }
+
+    /**
+     * How a locked app is kept out of reach. By default [DisableAppsMode.BLOCK], because
      * [DisableAppsMode.DEACTIVATE] requires the DEVICE_ADMIN permission, which has to be granted by
      * the user from the computer using adb.
      * @see DisableAppsMode
@@ -91,92 +121,196 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
     )
 
     /**
-     * The apps that are to be disabled are implemented using the [appExceptions].
-     * @see SupportsAppExceptionsFeature
+     * Per-app count of app-open blocks triggered today. Resets automatically at midnight and is
+     * persisted into the usage-stats database by the snapshot worker.
      */
-    val disableableApps: Set<String>
-        get() = appExceptions
+    val blockCounter = DailyAppCounter()
 
     /**
-     * Whether the apps are currently deactivated.
+     * The apps this feature has hidden through device admin and not shown again. Persisted: a
+     * hidden app stays hidden across a restart and has to be found again to be shown.
      */
-    private var isAppsDeactivated = false
+    private var hiddenApps: Set<String> by DataStoreProperty(
+        stringSetPreferencesKey("${id}_hiddenApps"), emptySet()
+    )
+
+    /** The subject the block screen was last put over, while it may still be up. */
+    private var blockScreenOver: String? = null
+
+    /**
+     * The apps that are locked right now: named by a group whose lock has taken hold. Opening one
+     * ends on the block screen, or finds it deactivated. None while DetoxDroid is not
+     * running or the feature is paused.
+     */
+    fun blockedApps(): Set<String> {
+        val enforcing = DetoxDroidAccessibilityService.instance != null && isActive() &&
+                !PauseButtonFeature.isFeaturePaused(this)
+        return if (enforcing) Rules.lockedApps() else emptySet()
+    }
+
+    /** Every app a switched-on group can lock, whether its lock has taken hold or not. */
+    private fun lockableApps(): Set<String> = RuleGroups.enabled()
+        .filter { it.locks && it.canHoldBackApps }
+        .flatMapTo(mutableSetOf()) { Websites.appsOf(it.appExceptions) }
+
+    /**
+     * A brake takes the locked apps away the moment it is pulled, where the mode can do that
+     * without one of them being opened first, and its end hands back what is no longer locked.
+     * Blocking has nothing to do here: its screen goes up when a locked app is opened.
+     */
+    override fun onBrakeChanged(context: Context) {
+        syncHeldBackApps(context)
+    }
+
+    /**
+     * Whether an app may be held back by the wait right now. Not over the lock screen, where the
+     * wait screen cannot show: an app there is nearly always taking a call, and the lock screen
+     * would cover it. Not while the phone rings or is in a call either, whose screen must never
+     * end up behind a wait.
+     */
+    private fun mayHoldBack(context: Context): Boolean {
+        val keyguardLocked =
+            context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val audioMode =
+            context.getSystemService(AudioManager::class.java)?.mode ?: AudioManager.MODE_NORMAL
+        return !keyguardLocked && audioMode == AudioManager.MODE_NORMAL
+    }
 
     override fun onPause(context: Context) {
+        waitedForApps.clear()
+        BypassLog.onLetThroughEnded(BypassType.WAIT_OPENED, BypassEnd.SUPERSEDED)
         if (operationMode == DisableAppsMode.DEACTIVATE) {
-            // if the apps are deactivated, we need to reactivate them when DetoxDroid is paused
-            setAppsDeactivated(context, false, forceOperation = true)
+            // whatever is hidden comes back when DetoxDroid is paused
+            setAppsDeactivated(context, lockableApps() + hiddenApps, false)
         }
     }
 
     /**
-     * When an app is opened, it is checked whether the app is in the list of apps that should be
-     * disabled. If it is, the used up screen time is increased by the time since the last
-     * disableable app was opened.
-     *
-     * If the user has already used up their daily screen time, the apps are disabled.
+     * What the groups lock changed without an app being opened: a window opened or closed, a new
+     * budget window began, a group was edited, switched off or deleted. The modes that keep apps
+     * away without a block screen are brought in line; the block screen needs nothing, it goes up
+     * when a locked app is opened.
+     */
+    fun onLocksChanged(context: Context) {
+        if (!isActive() || PauseButtonFeature.isFeaturePaused(this)) return
+        syncHeldBackApps(context)
+    }
+
+    /**
+     * Brings the hidden apps in line with what the groups lock right now, for the
+     * modes that keep apps away without a block screen.
+     */
+    private fun syncHeldBackApps(context: Context) {
+        when (operationMode) {
+            DisableAppsMode.BLOCK -> {}
+            DisableAppsMode.DEACTIVATE -> {
+                val locked = Rules.lockedApps()
+                setAppsDeactivated(context, hiddenApps - locked, false)
+                setAppsDeactivated(context, locked, true)
+            }
+        }
+    }
+
+    /**
+     * When an app or website comes to the front, the groups say whether it waits, opens or is
+     * locked. The wait comes first, unless the app has been waited for since the screen last came
+     * on; a lock that has taken hold wins over the wait. A block screen that is still up over
+     * something no longer locked comes down: the page under it changed, or the budget reset.
      */
     override fun onAppOpened(
         context: Context, packageName: String, accessibilityEvent: AccessibilityEvent
     ) {
-        if (!disableableApps.contains(packageName)) {
-            // the app is not in the list of apps that should be disabled, so increase the used up
-            // screen time and return
-            eventuallyIncreaseUsedUpScreenTime()
+        val leaving = leavingWebsite
+        leavingWebsite = null
+        if (packageName == leaving) {
+            DetoxDroidAccessibilityService.instance?.leaveWebsite()
             return
         }
-        eventuallyStartTracking() // start tracking the screen time
-        if (allowedDailyScreenTime > 0L && usedUpScreenTime < allowedDailyScreenTime) {
-            // the user has not used up their daily screen time yet
-            return
+        val decision = Rules.lockDecision(packageName)
+        if (decision !is Rules.LockDecision.Locked && blockScreenOver != null) {
+            blockScreenOver = null
+            context.stopService(Intent(context, AppDisabledOverlayService::class.java))
         }
-        when (operationMode) {
+        when (decision) {
+            Rules.LockDecision.NotCovered -> {
+                // nothing to hold back
+            }
+
+            is Rules.LockDecision.Wait -> {
+                // not on a re-evaluation: the app is in front already, and the wait is for an open
+                val opening = !DetoxDroidAccessibilityService.isRedispatching
+                if (opening && packageName !in waitedForApps && mayHoldBack(context)) {
+                    WaitBeforeOpeningActivity.start(
+                        context, packageName, decision.waitMs,
+                        label = DetoxDroidAccessibilityService.instance?.currentWebsiteName()
+                            ?.takeIf { Websites.isWebsite(packageName) }
+                    )
+                }
+            }
+
+            is Rules.LockDecision.Open -> {
+                // the groups count the time and come back through reevaluateForeground when the
+                // budget runs out
+            }
+
+            is Rules.LockDecision.Locked -> enforceOn(context, packageName)
+        }
+    }
+
+    /**
+     * Applies the configured [operationMode] to [packageName]: shows the blocking overlay or takes
+     * the locked apps away through device admin. A website cannot be deactivated, so it gets the
+     * block screen in every mode.
+     */
+    private fun enforceOn(context: Context, packageName: String) {
+        blockCounter.increment(packageName)
+        val mode = when {
+            Websites.isWebsite(packageName) -> DisableAppsMode.BLOCK
+            else -> operationMode
+        }
+        when (mode) {
             DisableAppsMode.BLOCK -> {
+                blockScreenOver = packageName
                 context.startService(Intent(context, AppDisabledOverlayService::class.java).apply {
                     putExtra(OverlayService.EXTRA_RUNNING_APP_PACKAGE_NAME, packageName)
                 })
             }
 
-            DisableAppsMode.DEACTIVATE -> {
-                setAppsDeactivated(context, true)
-            }
+            DisableAppsMode.DEACTIVATE -> syncHeldBackApps(context)
         }
     }
 
     /**
-     * When the screen is turned off, the used up screen time is increased by the time since the
-     * last disableable app was opened.
-     * @see eventuallyIncreaseUsedUpScreenTime
+     * Coming back to the phone counts as a new open, so every app has to be waited for again.
      */
     override fun onScreenTurnedOff(context: Context?) {
-        eventuallyIncreaseUsedUpScreenTime()
+        waitedForApps.clear()
+        BypassLog.onLetThroughEnded(BypassType.WAIT_OPENED, BypassEnd.SCREEN_OFF)
+        leavingWebsite = null
     }
 
     /**
-     * Sets whether the apps should be deactivated or not using the [DevicePolicyManager].
+     * Hides [apps] from the launcher, or shows them again, using the [DevicePolicyManager].
      * "Deactivated" means that the apps are not visible in the launcher anymore and cannot be
      * opened or used in any way.
      * @see DevicePolicyManager.setApplicationHidden
      */
-    fun setAppsDeactivated(
-        context: Context, deactivated: Boolean, forceOperation: Boolean = false
-    ) {
-        val skipOperation = !forceOperation && deactivated == isAppsDeactivated
-        Timber.d("Setting apps deactivated: $deactivated (skip: $skipOperation)")
-        if (skipOperation || !DetoxDroidDeviceAdminReceiver.isGranted(context)) {
-            // the apps are already deactivated or the device admin permission is not granted, so
-            // we cannot do anything
-            return
-        }
+    fun setAppsDeactivated(context: Context, apps: Set<String>, deactivated: Boolean) {
+        if (apps.isEmpty() || !DetoxDroidDeviceAdminReceiver.isGranted(context)) return
+        Timber.d("Setting apps deactivated: $deactivated for $apps")
         val devicePolicyManager =
             (context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager)
-        disableableApps.forEach {
+        apps.forEach {
             val appDeactivated = devicePolicyManager.setApplicationHidden(
                 ComponentName(context, DetoxDroidDeviceAdminReceiver::class.java), it, deactivated
             )
             Timber.d("Operation on $it was successful: $appDeactivated")
         }
-        isAppsDeactivated = deactivated
+        hiddenApps = if (deactivated) hiddenApps + apps else hiddenApps - apps
+    }
+
+    /** Shows every app this feature hid again, whatever the groups say. */
+    fun reactivateAllApps(context: Context) {
+        setAppsDeactivated(context, lockableApps() + hiddenApps, false)
     }
 }
-

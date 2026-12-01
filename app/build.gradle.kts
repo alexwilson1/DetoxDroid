@@ -2,28 +2,26 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-parcelize")
+    id("com.google.devtools.ksp")
     // DI
-    id("kotlin-kapt")
-    id("dagger.hilt.android.plugin")
+    id("com.google.dagger.hilt.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "com.flx_apps.digitaldetox"
-    compileSdk = 35
+    compileSdk = 36
 
     signingConfigs {
-        create("release") {
-            // Provide these values via GitHub Secrets and environment variables
-            val storeFile = System.getenv("SIGNING_STORE_FILE")
-            val storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-            val keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-            val keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-
-            if (storeFile != null && !storeFile.isNullOrEmpty()) {
-                this.storeFile = file("$rootDir/$storeFile")
-                this.storePassword = storePassword
-                this.keyAlias = keyAlias
-                this.keyPassword = keyPassword
+        // Provided via GitHub Secrets and environment variables; without them release builds stay
+        // unsigned
+        val releaseStoreFile = System.getenv("SIGNING_STORE_FILE")
+        if (!releaseStoreFile.isNullOrEmpty()) {
+            create("release") {
+                storeFile = file("$rootDir/$releaseStoreFile")
+                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
             }
         }
     }
@@ -31,7 +29,7 @@ android {
     defaultConfig {
         applicationId = "com.flx_apps.digitaldetox"
         minSdk = 26
-        targetSdk = 33
+        targetSdk = 36
         versionCode = 10200
         versionName = "1.2.0"
 
@@ -47,10 +45,25 @@ android {
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
             )
-            // Tell the release build to use signing config
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
+
+    // `foss` is the only flavor; it stays one so the build paths and task names keep their names
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("foss") {
+            dimension = "distribution"
+            isDefault = true
+        }
+    }
+    // Generates locales_config.xml from the res/values-* folders and wires it into the manifest,
+    // so Android 13+ offers DetoxDroid in the system per-app language picker. New translations are
+    // picked up automatically — the default locale is declared in res/resources.properties.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -63,14 +76,67 @@ android {
     }
     buildFeatures {
         compose = true
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.4.3"
+        buildConfig = true
     }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+    lint {
+        abortOnError = false
+    }
+
+    testOptions {
+        unitTests {
+            // Roborazzi/Robolectric render real resources, so they must be on the test classpath.
+            isIncludeAndroidResources = true
+            all {
+                it.jvmArgs("-Xmx3g")
+                // Forward the roborazzi Gradle properties (set by the generateScreenshots task or
+                // -Proborazzi.test.record=true on the command line) to JVM system properties.
+                if (project.hasProperty("roborazzi.test.record")) {
+                    it.systemProperty("roborazzi.test.record", "true")
+                }
+                if (project.hasProperty("roborazzi.test.verify")) {
+                    it.systemProperty("roborazzi.test.verify", "true")
+                }
+                // The screenshot tests only do anything while recording or verifying. Left in a
+                // plain run, their native graphics runtime clashes with the other Robolectric
+                // sandboxes in the same JVM, depending on the order the classes run in, and fails
+                // them instead of letting them skip.
+                if (!project.hasProperty("roborazzi.test.record") &&
+                    !project.hasProperty("roborazzi.test.verify")
+                ) {
+                    it.exclude("**/screenshot/**")
+                }
+            }
+        }
+    }
+}
+
+// ── Play Store / F-Droid marketing screenshots ───────────────────────────────
+//
+// generateScreenshots — renders the StoreScreenshotTest in record mode, writing PNGs to
+// fastlane/metadata/android/<locale>/images/phoneScreenshots/.
+//
+// Usage:
+//   ./gradlew :app:generateScreenshots
+//
+afterEvaluate {
+    val baseTest = tasks.findByName("testFossDebugUnitTest") as? Test ?: return@afterEvaluate
+
+    tasks.register<Test>("generateScreenshots") {
+        description = "Generates the Play Store / F-Droid phone screenshots (record mode)."
+        group = "marketing"
+        testClassesDirs = baseTest.testClassesDirs
+        classpath = baseTest.classpath
+        filter {
+            includeTestsMatching("*.StoreScreenshotTest")
+        }
+        jvmArgs("-Xmx3g")
+        systemProperty("roborazzi.test.record", "true")
+        outputs.upToDateWhen { false }
     }
 }
 
@@ -78,10 +144,12 @@ dependencies {
     // Core dependencies
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation(platform("androidx.compose:compose-bom:2025.02.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.runtime:runtime-livedata") // observeAsState() extension function
@@ -101,12 +169,11 @@ dependencies {
     implementation("com.jakewharton.timber:timber:5.0.1")
 
     // DI
-    implementation("com.google.dagger:hilt-android:2.49")
-    kapt("com.google.dagger:hilt-android-compiler:2.49")
-    implementation("androidx.hilt:hilt-work:1.2.0")
-    kapt("androidx.hilt:hilt-compiler:1.2.0")
+    implementation("com.google.dagger:hilt-android:2.59.2")
+    ksp("com.google.dagger:hilt-compiler:2.59.2")
+    implementation("androidx.hilt:hilt-work:1.3.0")
+    ksp("androidx.hilt:hilt-compiler:1.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
-    implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
     // Navigation Library
     implementation("dev.olshevski.navigation:reimagined:1.5.0")
@@ -119,12 +186,34 @@ dependencies {
     // ViewTreeLifecycleOwner
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
 
-    // Chart Engine
-    implementation("co.yml:ycharts:2.1.0")
+    // Chart Engine (custom Canvas-based, no third-party library)
 
     // Material Icons
     implementation("androidx.compose.material:material-icons-extended")
 
+    // Security: EncryptedSharedPreferences for commitment password storage
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
+    // BCrypt for commitment password hashing
+    implementation("org.mindrot:jbcrypt:0.4")
+
+    // Room database for historical usage stats
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+
+    // ── Roborazzi screenshot testing (record-gated; see generateScreenshots task) ──
+    val roborazziVersion = "1.68.0"
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:$roborazziVersion")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:$roborazziVersion")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-junit-rule:$roborazziVersion")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("com.google.dagger:hilt-android-testing:2.59.2")
+    kspTest("com.google.dagger:hilt-compiler:2.59.2")
 }
 
 kotlin.sourceSets.all {

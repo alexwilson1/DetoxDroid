@@ -2,7 +2,10 @@ name: Android PR Checks
 
 on:
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main, master, develop ]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -27,10 +30,10 @@ jobs:
         run: ./gradlew ktlintCheck || true
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testFossDebugUnitTest
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleFossDebug
 
       - name: Cache Gradle packages
         uses: actions/cache@v3
@@ -44,21 +47,11 @@ jobs:
 
       - name: Upload build reports
         if: always()
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: build-reports
           path: |
             */build/reports/
-
-      - name: Check for conventional commit format
-        run: |
-          PR_TITLE="${{ github.event.pull_request.title }}"
-          if ! echo "$PR_TITLE" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?: .+$'; then
-            echo "Warning: PR title doesn't follow conventional commit format."
-            echo "Expected format: 'type(scope): description' where type is one of: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert"
-            echo "Example: 'feat(ui): add new login screen'"
-            exit 0  # Warning only, don't fail the build
-          fi
 
       - name: Validate version consistency
         run: |

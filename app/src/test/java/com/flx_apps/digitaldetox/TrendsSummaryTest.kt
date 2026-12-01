@@ -1,0 +1,51 @@
+package com.flx_apps.digitaldetox
+
+import com.flx_apps.digitaldetox.widgets.trends.TrendsSummary
+import com.flx_apps.digitaldetox.widgets.trends.TrendsSummary.Companion.HOUR_MS
+import com.flx_apps.digitaldetox.widgets.trends.TrendsWidgetTier
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TrendsSummaryTest {
+    private fun summary(days: List<Long?>) = TrendsSummary(null, days, 0)
+
+    @Test
+    fun aSessionIsSpreadOverTheHoursItTouches() {
+        val now = 100 * HOUR_MS
+        val hours = TrendsSummary.hourly(
+            listOf(
+                // half an hour before and after an hour's edge
+                now - HOUR_MS - 1_800_000L to now - 1_800_000L,
+                // reaches back before the 24 hours
+                now - 25 * HOUR_MS to now - 24 * HOUR_MS + 60_000L
+            ), now
+        )
+        assertEquals(1_800_000L, hours[22])
+        assertEquals(1_800_000L, hours[23])
+        assertEquals(60_000L, hours[0])
+        assertEquals(3_660_000L, hours.sum())
+    }
+
+    @Test
+    fun aWeekIsComparedToTheOneBeforeWithoutToday() {
+        val trend = summary(List(7) { 200L } + List(7) { 150L } + listOf(9_999L))
+        assertEquals(150L, trend.weekAverageMs)
+        assertEquals(-25, trend.weekChangePercent)
+    }
+
+    @Test
+    fun unknownDaysAreNotZeros() {
+        val trend = summary(List(7) { null } + listOf(null, null, null, null, 100L, 200L, 300L) + 5L)
+        assertEquals(200L, trend.weekAverageMs)
+        assertNull(trend.weekChangePercent)
+        assertNull(summary(List(13) { null } + listOf(100L, 5L)).weekAverageMs)
+    }
+
+    @Test
+    fun theLargestLayoutThatFitsIsPicked() {
+        assertEquals(TrendsWidgetTier.Numbers, TrendsWidgetTier.pick(120f, 60f))
+        assertEquals(TrendsWidgetTier.Day, TrendsWidgetTier.pick(300f, 120f))
+        assertEquals(TrendsWidgetTier.Both, TrendsWidgetTier.pick(300f, 260f))
+    }
+}

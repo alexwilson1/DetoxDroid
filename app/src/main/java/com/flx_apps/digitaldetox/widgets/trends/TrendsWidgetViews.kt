@@ -3,7 +3,6 @@ package com.flx_apps.digitaldetox.widgets.trends
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.util.SizeF
@@ -50,11 +49,8 @@ internal class TrendsWidgetViews(
     private val context: Context, private val summary: TrendsSummary
 ) {
     private val style = WidgetStyle(ThemeMode.SYSTEM, backgroundOpacity = 100)
-    private val hours = summary.hourMs?.let { bars(it, emphasizeLast = false) }
-    /** "Instagram 48m · YouTube 20m" */
-    private val topApps = summary.topApps.joinToString(" · ") { (packageName, timeMs) ->
-        "${context.appLabel(packageName)} ${formatDurationMsCompact(context, timeMs)}"
-    }
+    private val hasApps = summary.apps.any { it != null }
+    private val hours = summary.hourMs?.let { bars(it, AppPart::hourMs, emphasizeLast = false) }
     /** "in Instagram, YouTube +2", "in all apps" */
     private val inApps: String = run {
         val named = summary.restrictedApps
@@ -66,8 +62,11 @@ internal class TrendsWidgetViews(
             else -> context.getString(R.string.widget_trends_in_more, names, named.size - MAX_NAMES)
         }
     }
-    private val days = bars(summary.dayMs, emphasizeLast = true)
-    private val combined = combinedBars()
+    private val days = bars(summary.dayMs, AppPart::dayMs, emphasizeLast = true)
+    private val combined = combinedBars(split = true)
+
+    /** Without a legend colors say nothing. */
+    private val combinedPlain = combinedBars(split = false)
 
     /** Every tier at once, for the host to choose from by the size it gives the widget. */
     @RequiresApi(Build.VERSION_CODES.S)
@@ -97,17 +96,20 @@ internal class TrendsWidgetViews(
         setTextViewText(
             R.id.widget_trends_caption,
             context.getString(
-                // without the line that names the apps, this one has to say it
-                if (summary.restrictedOnly && !labeled) R.string.widget_trends_row_restricted
-                else R.string.home_screenTime_today
+                when {
+                    // the legend names the apps
+                    labeled && summary.restrictedOnly -> R.string.home_screenTime_today
+                    summary.restrictedOnly -> R.string.widget_trends_row_restricted
+                    labeled -> R.string.widget_trends_row_all
+                    else -> R.string.home_screenTime_today
+                }
             )
         )
-        show(R.id.widget_trends_apps, labeled)
-        setTextViewText(R.id.widget_trends_apps, inApps)
+        setLegend(labeled, withTimes = false)
         show(R.id.widget_trends_labels, labeled)
         setAxis(R.id.widget_trends_axis_days, summary.dayMs)
         setAxis(R.id.widget_trends_axis_hours, summary.todayHourMs, atEnd = true)
-        setImageViewBitmap(R.id.widget_trends_combined, combined)
+        setChart(R.id.widget_trends_combined, if (labeled) combined else combinedPlain)
         setContentDescription(
             R.id.widget_trends_combined,
             context.getString(
@@ -132,13 +134,12 @@ internal class TrendsWidgetViews(
                     inApps
                 )
             )
-            show(R.id.widget_trends_apps, tier != TrendsWidgetTier.Numbers && topApps.isNotEmpty())
-            setTextViewText(R.id.widget_trends_apps, topApps)
+            setLegend(tier != TrendsWidgetTier.Numbers, withTimes = true)
             val showHours = tier != TrendsWidgetTier.Numbers && hours != null
             show(R.id.widget_trends_hours_group, showHours)
             if (showHours) {
                 setAxis(R.id.widget_trends_axis_hours, summary.hourMs)
-                setImageViewBitmap(R.id.widget_trends_hours, hours)
+                setChart(R.id.widget_trends_hours, hours!!)
                 setContentDescription(
                     R.id.widget_trends_hours,
                     context.getString(
@@ -159,7 +160,7 @@ internal class TrendsWidgetViews(
             show(R.id.widget_trends_days_group, showDays)
             if (showDays) {
                 setAxis(R.id.widget_trends_axis_days, summary.dayMs)
-                setImageViewBitmap(R.id.widget_trends_days, days)
+                setChart(R.id.widget_trends_days, days)
                 setContentDescription(
                     R.id.widget_trends_days,
                     context.getString(
@@ -189,83 +190,190 @@ internal class TrendsWidgetViews(
     private fun RemoteViews.show(viewId: Int, visible: Boolean) =
         setViewVisibility(viewId, if (visible) View.VISIBLE else View.GONE)
 
-    /**
-     * A bar per value, in white: the layout tints it with the color of the widget's theme, which
-     * only the host knows. Every bar has a sliver at the bottom, except the unknown ones.
-     */
-    private fun bars(values: List<Long?>, emphasizeLast: Boolean): Bitmap {
-        val bitmap = Bitmap.createBitmap(WIDTH_PX, HEIGHT_PX, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    /** A chart in layers: the ground and the grid, and the bars by color. */
+    private inner class Chart(val width: Int, val split: Boolean) {
+        val base = Layer(R.id.widget_trends_layer_base)
+        private val plain = Layer(R.id.widget_trends_layer_plain)
+        private val apps = listOf(
+            R.id.widget_trends_layer_1, R.id.widget_trends_layer_2, R.id.widget_trends_layer_3
+        ).map { Layer(it) }
+        private val other = Layer(R.id.widget_trends_layer_other)
+        val layers = listOf(base, plain) + apps + other
+
+        init {
+            // a line for each number of the axis beside it, see setAxis
+            listOf(0f, HEIGHT_PX / 2f, HEIGHT_PX - GRID_PX).forEach { y ->
+                base.rect(0f, y, width.toFloat(), y + GRID_PX, alpha = 60)
+            }
+        }
+
+        /**
+         * A bar for [value] on an axis up to [max], with the share of each app stacked from the
+         * bottom in the order of the colors, and that of all others on top. Nothing is a sliver.
+         */
+        fun bar(
+            left: Float, right: Float, value: Long, max: Float, shares: List<Long>, plainAlpha: Int
+        ) {
+            val height = (HEIGHT_PX * value / max).coerceAtLeast(SLIVER_PX)
+            if (!split || value == 0L) {
+                (if (split) other else plain).rect(
+                    left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(),
+                    if (split) OTHER_ALPHA else plainAlpha, RADIUS_PX
+                )
+                return
+            }
+            val parts = apps.zip(shares) { layer, ms -> layer to ms } +
+                    (other to (value - shares.sum()).coerceAtLeast(0L))
+            var bottom = HEIGHT_PX.toFloat()
+            val visible = parts.filter { (_, ms) -> ms * height / value >= 1f }
+            visible.forEachIndexed { index, (layer, ms) ->
+                val top = bottom - ms * height / value
+                // what is stacked stays apart by a gap
+                val gap = if (index < visible.lastIndex && bottom - top > 2 * GAP_PX) GAP_PX else 0f
+                layer.rect(
+                    left, top + gap, right, bottom, if (layer === other) OTHER_ALPHA else 255,
+                    if (index == visible.lastIndex) RADIUS_PX else 0f
+                )
+                bottom = top
+            }
+        }
+
+        inner class Layer(val viewId: Int) {
+            /** Only the alpha, as the layout's tint says the color. */
+            private val lazyBitmap = lazy {
+                Bitmap.createBitmap(width, HEIGHT_PX, Bitmap.Config.ALPHA_8)
+            }
+            private val canvas by lazy { Canvas(lazyBitmap.value) }
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            val bitmap: Bitmap? get() = if (lazyBitmap.isInitialized()) lazyBitmap.value else null
+
+            fun rect(
+                left: Float, top: Float, right: Float, bottom: Float, alpha: Int, radius: Float = 0f
+            ) {
+                paint.alpha = alpha
+                // rounded at the top only
+                val round = radius.coerceAtMost((bottom - top) / 2)
+                canvas.save()
+                canvas.clipRect(left, top, right, bottom)
+                canvas.drawRoundRect(left, top, right, bottom + round, round, round, paint)
+                canvas.restore()
+            }
+        }
+    }
+
+    /** A bar per value, except for the unknown ones. */
+    private fun bars(
+        values: List<Long?>, partsOf: (AppPart) -> List<Long>?, emphasizeLast: Boolean
+    ): Chart {
+        val chart = Chart(WIDTH_PX, hasApps)
         val max = TrendsSummary.axisMax(values).toFloat()
-        canvas.drawGridLines(0f, WIDTH_PX.toFloat(), paint)
         val slot = WIDTH_PX / values.size.toFloat()
         values.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
-            paint.alpha = if (emphasizeLast && index != values.lastIndex) 130 else 255
-            val height = (HEIGHT_PX * value / max).coerceAtLeast(SLIVER_PX)
-            canvas.drawRoundRect(
-                index * slot + slot * 0.12f, HEIGHT_PX - height,
-                (index + 1) * slot - slot * 0.12f, HEIGHT_PX.toFloat(), 4f, 4f, paint
+            chart.bar(
+                index * slot + slot * 0.12f, (index + 1) * slot - slot * 0.12f, value, max,
+                sharesAt(index, partsOf),
+                plainAlpha = if (emphasizeLast && index != values.lastIndex) 130 else 255
             )
         }
-        return bitmap
+        return chart
     }
+
+    private fun sharesAt(index: Int, partsOf: (AppPart) -> List<Long>?): List<Long> =
+        summary.apps.map { app -> app?.let(partsOf)?.getOrNull(index) ?: 0L }
 
     /**
      * The days of [bars] with today at the end, as wide as several of them: its bar stands behind a
      * small bar for each of today's hours, on a faint ground that shows how much of the day is left.
      */
-    private fun combinedBars(): Bitmap {
-        val bitmap = Bitmap.createBitmap(ROW_WIDTH_PX, HEIGHT_PX, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        fun bar(left: Float, right: Float, height: Float, alpha: Int, radius: Float = 4f) {
-            paint.alpha = alpha
-            canvas.drawRoundRect(
-                left, HEIGHT_PX - height.coerceAtLeast(SLIVER_PX), right, HEIGHT_PX.toFloat(),
-                radius, radius, paint
-            )
-        }
-
+    private fun combinedBars(split: Boolean): Chart {
+        val chart = Chart(ROW_WIDTH_PX, split && hasApps)
         val max = TrendsSummary.axisMax(summary.dayMs).toFloat()
-        canvas.drawGridLines(0f, ROW_WIDTH_PX.toFloat(), paint)
         val todayLeft = ROW_WIDTH_PX * (1 - TODAY_SHARE)
         val before = summary.dayMs.dropLast(1)
         val slot = todayLeft / before.size
         before.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
-            bar(
-                index * slot + slot * 0.14f, (index + 1) * slot - slot * 0.14f,
-                HEIGHT_PX * value / max, alpha = 130
+            chart.bar(
+                index * slot + slot * 0.14f, (index + 1) * slot - slot * 0.14f, value, max,
+                sharesAt(index, AppPart::dayMs), plainAlpha = 130
             )
         }
 
         val left = todayLeft + slot * 0.14f
         val right = ROW_WIDTH_PX.toFloat()
-        bar(left, right, HEIGHT_PX.toFloat(), alpha = 26, radius = 8f)
-        summary.dayMs.last()?.let { bar(left, right, HEIGHT_PX * it / max, alpha = 90) }
-        val hours = summary.todayHourMs ?: return bitmap
+        chart.base.rect(left, 0f, right, HEIGHT_PX.toFloat(), alpha = 22, radius = 8f)
+        summary.dayMs.last()?.let {
+            val height = (HEIGHT_PX * it / max).coerceAtLeast(SLIVER_PX)
+            chart.base.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 56, RADIUS_PX)
+        }
+        val hours = summary.todayHourMs ?: return chart
         val maxHour = TrendsSummary.axisMax(hours).toFloat()
         val inset = (right - left) * 0.03f
         val hourSlot = (right - left - 2 * inset) / hours.size
         hours.forEachIndexed { hour, value ->
             if (value == null || value == 0L) return@forEachIndexed
             val from = left + inset + hour * hourSlot
-            bar(
-                from + hourSlot * 0.06f, from + hourSlot * 0.94f,
-                HEIGHT_PX * value / maxHour, alpha = 255, radius = 2f
+            chart.bar(
+                from + hourSlot * 0.06f, from + hourSlot * 0.94f, value, maxHour,
+                sharesAt(hour, AppPart::todayHourMs), plainAlpha = 255
             )
         }
-        return bitmap
+        return chart
     }
 
-    /** A line for each number of the axis beside it, see [setAxis]. */
-    private fun Canvas.drawGridLines(left: Float, right: Float, paint: Paint) {
-        paint.alpha = 60
-        listOf(0f, HEIGHT_PX / 2f, HEIGHT_PX - GRID_PX).forEach { y ->
-            drawRect(left, y, right, y + GRID_PX, paint)
+    private fun RemoteViews.setChart(viewId: Int, chart: Chart) {
+        removeAllViews(viewId)
+        addView(viewId, RemoteViews(context.packageName, R.layout.widget_trends_layers).apply {
+            chart.layers.forEach { layer ->
+                val bitmap = layer.bitmap
+                show(layer.viewId, bitmap != null)
+                if (bitmap != null) setImageViewBitmap(layer.viewId, bitmap)
+            }
+        })
+    }
+
+    /** Says which color is which app, and [withTimes] how long it was used in the last 24 hours. */
+    private fun RemoteViews.setLegend(visible: Boolean, withTimes: Boolean) {
+        show(R.id.widget_trends_legend, visible && hasApps)
+        removeAllViews(R.id.widget_trends_legend)
+        if (!visible || !hasApps) return
+        val total = summary.last24hMs ?: summary.dayMs.last() ?: 0L
+        val times = summary.apps.map { app -> app?.let { it.hourMs?.sum() ?: it.dayMs.last() } }
+        fun text(name: String, ms: Long) =
+            if (withTimes) "$name ${formatDurationMsCompact(context, ms)}" else name
+
+        val apps = List(TrendsApps.COLORS) { slot ->
+            summary.apps.getOrNull(slot)?.let { text(context.appLabel(it.packageName), times[slot] ?: 0L) }
         }
+        val named = summary.apps.filterNotNull()
+        val hasOther = summary.dayMs.withIndex().sumOf { (day, ms) ->
+            (ms ?: 0L) - named.sumOf { it.dayMs.getOrNull(day) ?: 0L }
+        } > 0L
+        val other = if (hasOther) {
+            text(
+                context.getString(R.string.appCategories_other),
+                (total - times.sumOf { it ?: 0L }).coerceAtLeast(0L)
+            )
+        } else null
+        addView(
+            R.id.widget_trends_legend,
+            RemoteViews(context.packageName, R.layout.widget_trends_legend).apply {
+                listOf(
+                    Triple(R.id.widget_trends_legend_1, R.id.widget_trends_legend_1_text, apps[0]),
+                    Triple(R.id.widget_trends_legend_2, R.id.widget_trends_legend_2_text, apps[1]),
+                    Triple(R.id.widget_trends_legend_3, R.id.widget_trends_legend_3_text, apps[2]),
+                    Triple(
+                        R.id.widget_trends_legend_other, R.id.widget_trends_legend_other_text, other
+                    ),
+                ).forEach { (itemId, textId, text) ->
+                    show(itemId, text != null)
+                    if (text != null) setTextViewText(textId, text)
+                }
+                show(R.id.widget_trends_legend_top, apps[0] != null || apps[1] != null)
+                show(R.id.widget_trends_legend_bottom, apps[2] != null || other != null)
+            }
+        )
     }
 
     /** Puts the numbers for [values] beside their chart, or none without any. */
@@ -307,5 +415,8 @@ internal class TrendsWidgetViews(
         const val HEIGHT_PX = 150
         const val SLIVER_PX = 4f
         const val GRID_PX = 2f
+        const val GAP_PX = 2f
+        const val RADIUS_PX = 4f
+        const val OTHER_ALPHA = 130
     }
 }

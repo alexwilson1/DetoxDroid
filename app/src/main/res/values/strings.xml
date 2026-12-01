@@ -1198,6 +1198,7 @@
     <string name="widget_trends_hours_description">Screen time per hour in the last 24 hours</string>
     <string name="widget_trends_days_description">Screen time per day in the last two weeks</string>
     <string name="widget_trends_row_restricted">Restricted screen time</string>
+    <string name="widget_trends_row_all">Screen time, all apps</string>
     <string name="widget_trends_axis_hours" translatable="false">%dh</string>
     <string name="widget_trends_axis_minutes" translatable="false">%dm</string>
     <string name="widget_trends_row_days">Last 2 weeks</string>

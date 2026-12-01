@@ -42,14 +42,11 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/widget_trends_apps"
-        style="@style/WidgetToday.Label"
+    <FrameLayout
+        android:id="@+id/widget_trends_legend"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
         android:visibility="gone" />
 
     <LinearLayout
@@ -73,16 +70,14 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="@dimen/widget_trends_chart_gap" />
 
-            <ImageView
+            <FrameLayout
                 android:id="@+id/widget_trends_hours"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginTop="@dimen/widget_trends_chart_margin"
                 android:layout_marginBottom="@dimen/widget_trends_chart_margin"
                 android:layout_weight="1"
-                android:contentDescription="@string/widget_trends_hours_description"
-                android:scaleType="fitXY"
-                android:tint="?attr/widgetAccent" />
+                android:contentDescription="@string/widget_trends_hours_description" />
         </LinearLayout>
 
         <FrameLayout
@@ -129,16 +124,14 @@
                 android:layout_height="match_parent"
                 android:layout_marginEnd="@dimen/widget_trends_chart_gap" />
 
-            <ImageView
+            <FrameLayout
                 android:id="@+id/widget_trends_days"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginTop="@dimen/widget_trends_chart_margin"
                 android:layout_marginBottom="@dimen/widget_trends_chart_margin"
                 android:layout_weight="1"
-                android:contentDescription="@string/widget_trends_days_description"
-                android:scaleType="fitXY"
-                android:tint="?attr/widgetAccent" />
+                android:contentDescription="@string/widget_trends_days_description" />
         </LinearLayout>
 
         <FrameLayout

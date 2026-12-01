@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget picker shows, where nothing can be drawn yet -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    style="@style/WidgetToday.Root"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:theme="@style/WidgetTheme.System">
+
+    <TextView
+        style="@style/WidgetToday.Value"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:text="@string/widget_trends_name" />
+
+    <TextView
+        style="@style/WidgetToday.Label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_trends_last24h" />
+</LinearLayout>

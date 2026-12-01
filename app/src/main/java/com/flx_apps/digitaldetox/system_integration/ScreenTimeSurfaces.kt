@@ -9,6 +9,7 @@ import android.os.SystemClock
 import com.flx_apps.digitaldetox.data.DataStore
 import com.flx_apps.digitaldetox.features.DisableAppsFeature
 import com.flx_apps.digitaldetox.util.UsageAccessUtil
+import com.flx_apps.digitaldetox.widgets.trends.TrendsWidgetProvider
 import com.flx_apps.digitaldetox.widgets.minimal_launcher.MinimalLauncherWidgetProvider
 import com.flx_apps.digitaldetox.widgets.onLocaleOrDensityChanged
 import com.flx_apps.digitaldetox.widgets.today.TodayWidgetProvider
@@ -81,6 +82,9 @@ object ScreenTimeSurfaces {
      */
     @Volatile
     private var generation = 0
+
+    /** The [generation] the trends widget was last drawn under. */
+    private var trendsGeneration = 0
 
     /**
      * A summary, whether it is detailed (see [TodaySummary.read]), which only the screen time
@@ -213,6 +217,10 @@ object ScreenTimeSurfaces {
     suspend fun refresh(context: Context): Unit = withContext(Dispatchers.Default) {
         lock.withLock {
             lastRefreshElapsedMs = SystemClock.elapsedRealtime()
+            // reads its own numbers; only a change to what they are built from cannot wait
+            val requested = generation
+            TrendsWidgetProvider.refresh(context, force = requested != trendsGeneration)
+            trendsGeneration = requested
             val widgetIds = TodayWidgetProvider.widgetIds(context)
             val launcherIds = MinimalLauncherWidgetProvider.liveWidgetIds(context)
             val notificationShown =

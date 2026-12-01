@@ -1116,4 +1116,24 @@
         <item quantity="other">%d Mal</item>
     </plurals>
     <!-- endregion -->
+
+    <!-- region Trends widget -->
+    <string name="widget_trends_name">Bildschirmzeit-Verlauf</string>
+    <string name="widget_trends_description">Deine Bildschirmzeit der letzten 24 Stunden pro Stunde, der letzten zwei Wochen pro Tag und wie diese Woche im Vergleich zur vorigen war.</string>
+    <string name="widget_trends_last24h">Letzte 24 Stunden</string>
+    <string name="widget_trends_hours_start">Vor 24 Std.</string>
+    <string name="widget_trends_hours_end">Jetzt</string>
+    <string name="widget_trends_days_start">Vor 2 Wochen</string>
+    <string name="widget_trends_days_end">Heute</string>
+    <string name="widget_trends_hours_description">Bildschirmzeit pro Stunde in den letzten 24 Stunden</string>
+    <string name="widget_trends_days_description">Bildschirmzeit pro Tag in den letzten zwei Wochen</string>
+    <string name="widget_trends_average">%1$s am Tag in der letzten Woche</string>
+    <string name="widget_trends_average_same">%1$s am Tag, wie in der Woche davor</string>
+    <string name="widget_trends_average_less">%1$s am Tag, %2$d%% weniger als in der Woche davor</string>
+    <string name="widget_trends_average_more">%1$s am Tag, %2$d%% mehr als in der Woche davor</string>
+    <plurals name="widget_trends_bypasses">
+        <item quantity="one">%d Umgehung</item>
+        <item quantity="other">%d Umgehungen</item>
+    </plurals>
+    <!-- endregion -->
 </resources>

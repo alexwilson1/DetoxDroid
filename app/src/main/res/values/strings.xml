@@ -1169,4 +1169,24 @@
         <item quantity="other">%d times</item>
     </plurals>
     <!-- endregion -->
+
+    <!-- region Trends widget -->
+    <string name="widget_trends_name">Screen time trends</string>
+    <string name="widget_trends_description">Your screen time in the last 24 hours by the hour, the last two weeks by the day, and how this week compares to the one before.</string>
+    <string name="widget_trends_last24h">Last 24 hours</string>
+    <string name="widget_trends_hours_start">24 h ago</string>
+    <string name="widget_trends_hours_end">Now</string>
+    <string name="widget_trends_days_start">2 weeks ago</string>
+    <string name="widget_trends_days_end">Today</string>
+    <string name="widget_trends_hours_description">Screen time per hour in the last 24 hours</string>
+    <string name="widget_trends_days_description">Screen time per day in the last two weeks</string>
+    <string name="widget_trends_average">%1$s a day over the last week</string>
+    <string name="widget_trends_average_same">%1$s a day, the same as the week before</string>
+    <string name="widget_trends_average_less">%1$s a day, %2$d%% less than the week before</string>
+    <string name="widget_trends_average_more">%1$s a day, %2$d%% more than the week before</string>
+    <plurals name="widget_trends_bypasses">
+        <item quantity="one">%d bypass</item>
+        <item quantity="other">%d bypasses</item>
+    </plurals>
+    <!-- endregion -->
 </resources>

@@ -65,6 +65,10 @@ fun Context.appLabel(packageName: String): String {
     }.getOrDefault(packageName)
 }
 
+/** Whether [packageName] is on the phone. */
+fun Context.isInstalled(packageName: String): Boolean =
+    runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
+
 /**
  * The launcher icon of [packageName] as a [sizePx] square, or null for an app that is gone.
  * Blocking, and not cheap for adaptive icons: not on the main thread.

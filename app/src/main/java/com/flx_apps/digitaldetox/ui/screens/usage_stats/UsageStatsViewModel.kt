@@ -20,6 +20,7 @@ import com.flx_apps.digitaldetox.data.repository.UsageSource
 import com.flx_apps.digitaldetox.features.BreakDoomScrollingFeature
 import com.flx_apps.digitaldetox.features.DisableAppsFeature
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
+import com.flx_apps.digitaldetox.rules.RestrictedApps
 import com.flx_apps.digitaldetox.rules.RuleGroup
 import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
@@ -121,6 +122,12 @@ class UsageStatsViewModel @Inject constructor(
         }
     }
 
+    /** Makes the numbers about the restricted apps only, or about all of them. */
+    fun setRestrictedOnly(restrictedOnly: Boolean) {
+        UsageStatsSettings.restrictedOnly = restrictedOnly
+        refresh()
+    }
+
     /** Leaves [packageName] out of the numbers, or counts it again. */
     fun setAppExcluded(packageName: String, excluded: Boolean) {
         UsageStatsSettings.excludedApps = if (excluded) {
@@ -193,11 +200,19 @@ class UsageStatsViewModel @Inject constructor(
         val retentionStart = LocalDate.now().minusMonths(HISTORY_RETENTION_MONTHS)
         val historyDays = repository.getHistoricalDayCount(retentionStart, LocalDate.now(), source)
         val earliest = repository.getEarliestHistoryDate(source)
+        val context = getApplication<Application>()
+        val restricted = exclusions.restricted ?: RestrictedApps.current(context)
+        val restrictedLabels = restricted.named.map { context.appLabel(it) to it }
+            // what is not installed has no name to show
+            .filter { (label, packageName) -> label != packageName }
+            .map { it.first }.sortedBy { it.lowercase() }
         _uiState.update {
             it.copy(
                 availableHistoryDays = historyDays,
                 earliestHistoryDate = earliest,
                 hourlyRate = UsageStatsSettings.hourlyRate,
+                restrictedOnly = if (restricted.isEmpty) null else exclusions.restrictedOnly,
+                restrictedAppLabels = restrictedLabels,
                 isSelfMeasured = source == UsageSource.SELF_MEASURED,
                 countsWebsites = UsageStatsSettings.countWebsites
             )
@@ -240,10 +255,11 @@ class UsageStatsViewModel @Inject constructor(
         val summary = BypassSummary.of(
             events,
             now = System.currentTimeMillis(), zone = zone,
-            ignoreApp = { it in ignored || exclusions.excludes(it) }
+            // not limited to the apps restricted now: one that just left its group is of interest
+            ignoreApp = { it in ignored || exclusions.leavesOut(it) }
         )
         val colorTimes = bypassEventDao.getColorTimes(start, end)
-            .filterNot { it.packageName in ignored || exclusions.excludes(it.packageName) }
+            .filterNot { it.packageName in ignored || exclusions.leavesOut(it.packageName) }
         val apps = colorTimes.map { it.packageName } + summary.appTimes.map { it.first } + summary.events.mapNotNull { it.subject }
             .filterNot { RuleGroups.isGroupId(it) }
         val labels = apps.distinct().associateWith { context.appLabel(it) }
@@ -385,7 +401,8 @@ class UsageStatsViewModel @Inject constructor(
         // selected days that may lie beyond it), prefer the persisted daily device stats. Short
         // ranges keep using the live event log, which also covers days DetoxDroid wasn't running.
         // The persisted buckets are device-level with no per-app breakdown, so for those ranges the
-        // "when" chart still counts apps the user left out of everything else.
+        // "when" chart still counts apps the user left out of everything else. About the restricted
+        // apps they say nothing, so there the chart goes, except for a day the log still has.
         val deviceRows = when {
             !readsOs -> emptyList()
             selectedDay != null -> repository.getDeviceStats(selectedDay, selectedDay)
@@ -399,7 +416,11 @@ class UsageStatsViewModel @Inject constructor(
         if (unlocksFromHistory) {
             unlockCount = deviceRows.sumOf { it.unlockCount }
             unlockHourBuckets = sumHourBuckets(deviceRows.map { it.unlockHourBuckets })
-            launchHourBuckets = sumHourBuckets(deviceRows.map { it.launchHourBuckets })
+            launchHourBuckets = when {
+                !exclusions.restrictedOnly -> sumHourBuckets(deviceRows.map { it.launchHourBuckets })
+                selectedDay != null -> events.hourBuckets
+                else -> IntArray(24)
+            }
         } else {
             unlockCount = events.unlockCount
             unlockHourBuckets = events.unlockHourBuckets
@@ -460,6 +481,7 @@ class UsageStatsViewModel @Inject constructor(
     private fun buildTopWebsites(perSite: Map<String, Pair<Long, Int>>): List<AppUsageStat> {
         loadListedCollections()
         return perSite.filterValues { (timeMs, _) -> timeMs >= MIN_APP_FOREGROUND_TIME_MS }
+            .filterKeys { !exclusions.restrictedOnly || websiteGroupsFor(it).isNotEmpty() }
             .map { (site, numbers) ->
                 val (timeMs, visits) = numbers
                 AppUsageStat(
@@ -668,6 +690,7 @@ class UsageStatsViewModel @Inject constructor(
         val context = getApplication<Application>()
         val timeByCategory = mutableMapOf<Int, Long>()
         for ((pkg, stat) in allApps) {
+            if (!exclusions.isInScope(pkg)) continue
             timeByCategory.merge(context.appCategory(pkg), stat.totalTimeMs, Long::plus)
         }
         exclusions.categories.forEach { timeByCategory.putIfAbsent(it, 0L) }

@@ -11,6 +11,7 @@ import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
+import androidx.annotation.StringRes
 import com.flx_apps.digitaldetox.MainActivity
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.system_integration.TodaySummary
@@ -94,7 +95,10 @@ internal class TodayWidgetViews(
 
     private fun total(text: String) = RemoteViews(packageName, R.layout.widget_today_total).apply {
         setTextViewText(R.id.widget_today_screen_time, text)
-        bindCaption()
+        bindCaption(
+            if (summary.restrictedOnly) R.string.home_restrictedApps_today
+            else R.string.home_screenTime_today
+        )
     }
 
     /** The stats stacked, with one line below: the comparison with a usual day, or the distance's. */
@@ -166,7 +170,10 @@ internal class TodayWidgetViews(
 
     private fun RemoteViews.bindStats(parts: Set<TodayWidgetPart>) {
         setTextViewText(R.id.widget_today_screen_time, screenTime)
-        bindCaption()
+        bindCaption(
+            if (summary.restrictedOnly) R.string.widget_today_restrictedApps
+            else R.string.widget_today_screenTime
+        )
         val showUnlocks = TodayWidgetPart.Unlocks in parts && unlocks != null
         if (showUnlocks) setTextViewText(R.id.widget_today_unlocks, unlocks)
         setViewVisibility(R.id.widget_today_unlocks_group, visibleIf(showUnlocks))
@@ -176,7 +183,8 @@ internal class TodayWidgetViews(
     }
 
     /** The label under the screen time, or in its place that DetoxDroid is off. */
-    private fun RemoteViews.bindCaption() {
+    private fun RemoteViews.bindCaption(@StringRes textRes: Int) {
+        setTextViewText(R.id.widget_today_caption, context.getString(textRes))
         setViewVisibility(R.id.widget_today_caption, visibleIf(detoxDroidRunning))
         setViewVisibility(R.id.widget_today_off, visibleIf(!detoxDroidRunning))
     }
@@ -196,8 +204,11 @@ internal class TodayWidgetViews(
         setTextViewText(
             R.id.widget_today_apps_empty,
             context.getString(
-                if (summary.leftOutMs > 0L) R.string.widget_today_allLeftOut
-                else R.string.widget_today_noApps
+                when {
+                    summary.leftOutMs > 0L -> R.string.widget_today_allLeftOut
+                    summary.restrictedOnly -> R.string.widget_today_noRestrictedApps
+                    else -> R.string.widget_today_noApps
+                }
             )
         )
         shown.forEach { app ->

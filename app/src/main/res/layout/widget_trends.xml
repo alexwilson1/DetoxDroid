@@ -42,6 +42,16 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/widget_trends_apps"
+        style="@style/WidgetToday.Label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/widget_trends_hours_group"
         android:layout_width="match_parent"

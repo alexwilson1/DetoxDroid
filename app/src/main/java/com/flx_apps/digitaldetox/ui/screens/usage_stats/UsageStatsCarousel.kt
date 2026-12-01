@@ -154,6 +154,7 @@ fun TrendsCarousel(
                     when (page) {
                         TrendsPage.SUMMARY -> SummaryCardContent(
                             totalMs = state.totalScreenTime,
+                            restrictedOnly = state.restrictedOnly == true,
                             deltaMs = state.totalDelta,
                             timeFrame = state.timeFrame,
                             effectiveDays = state.effectiveDays,

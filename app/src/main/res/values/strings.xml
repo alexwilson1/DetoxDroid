@@ -20,6 +20,7 @@
     <string name="app_notification_alertChannelName">DetoxDroid alerts</string>
     <string name="app_notification_alertChannelDescription">Tells you when your phone has stopped DetoxDroid</string>
     <string name="app_notification_screenTime">%s screen time today</string>
+    <string name="app_notification_restrictedApps">%s screen time in restricted apps today</string>
     <string name="app_notification_budget">%1$s: %2$s</string>
     <string name="reliability_serviceDown_title">DetoxDroid stopped</string>
     <string name="reliability_serviceDown_message">Your phone stopped DetoxDroid in the background. Tap to start it again.</string>
@@ -100,6 +101,8 @@
     <string name="home_state_braking">Brake on until %s</string>
     <string name="home_state_inactive">Stopped</string>
     <string name="home_screenTime_today">Screen time today</string>
+    <string name="home_restrictedApps_today">Screen time in restricted apps today</string>
+    <string name="home_restrictedApps_none">No time in your restricted apps today.</string>
     <string name="home_screenTime_unavailable">Screen time unavailable</string>
     <string name="home_screenTime_allLeftOut">Everything you used today is left out of the numbers.</string>
     <string name="home_screenTime_allLeftOut_action">Change what counts</string>
@@ -773,8 +776,10 @@
     <string name="widget_today_name">Screen time</string>
     <string name="widget_today_description">Today\'s screen time, unlocks and scroll distance. Pull it bigger and it adds your most used apps and what\'s left of your budgets.</string>
     <string name="widget_today_screenTime">screen time</string>
+    <string name="widget_today_restrictedApps">restricted screen time</string>
     <string name="widget_today_scrolled">scrolled</string>
     <string name="widget_today_noApps">No app used yet today</string>
+    <string name="widget_today_noRestrictedApps">No restricted app used yet today</string>
     <string name="widget_today_allLeftOut">Today\'s apps are all left out</string>
     <string name="widget_parts_title">Show</string>
     <string name="widget_today_parts_description">Next to your screen time, wherever the widget\'s size has room for it.</string>
@@ -851,7 +856,17 @@
     <string name="usageStats_disableApp">Disable app</string>
     <string name="usageStats_enableApp">Enable app</string>
     <string name="usageStats_noData">No data for this period</string>
+    <string name="usageStats_noRestrictedApps">No time in your restricted apps in this period</string>
     <string name="usageStats_screenTime">Screen time</string>
+    <string name="usageStats_scope_restricted">Restricted apps</string>
+    <string name="usageStats_scope_all">All apps</string>
+    <string name="usageStats_scope_restricted_hint">Screen time in the apps in your groups: %1$s. The widgets and the notification count the same ones.</string>
+    <plurals name="usageStats_scope_restricted_hint_more">
+        <item quantity="one">The apps in your groups: %1$s and %2$d more. The widgets and the notification count the same ones.</item>
+        <item quantity="other">The apps in your groups: %1$s and %2$d more. The widgets and the notification count the same ones.</item>
+    </plurals>
+    <string name="usageStats_scope_allExcept_hint">Every app except those your groups leave alone. The widgets and the notification count the same ones.</string>
+    <string name="usageStats_scope_all_hint">Your whole screen time, also in the widgets and the notification.</string>
     <string name="usageStats_trend7d">7-day trend</string>
     <string name="usageStats_screenUnlocks">Screen unlocks</string>
     <string name="usageStats_appCategories">App categories</string>
@@ -1174,7 +1189,7 @@
 
     <!-- region Trends widget -->
     <string name="widget_trends_name">Screen time trends</string>
-    <string name="widget_trends_description">Your screen time in the last 24 hours by the hour, the last two weeks by the day, and how this week compares to the one before.</string>
+    <string name="widget_trends_description">Your screen time in your restricted apps, or in all apps: the last two weeks by the day, with today by the hour, in one row. Pull it bigger and it adds the last 24 hours and how this week compares to the one before.</string>
     <string name="widget_trends_last24h">Last 24 hours</string>
     <string name="widget_trends_hours_start">24 h ago</string>
     <string name="widget_trends_hours_end">Now</string>
@@ -1182,6 +1197,19 @@
     <string name="widget_trends_days_end">Today</string>
     <string name="widget_trends_hours_description">Screen time per hour in the last 24 hours</string>
     <string name="widget_trends_days_description">Screen time per day in the last two weeks</string>
+    <string name="widget_trends_row_restricted">Restricted screen time</string>
+    <string name="widget_trends_row_days">Last 2 weeks</string>
+    <string name="widget_trends_row_today">Today by hour</string>
+    <string name="widget_trends_in">in %1$s</string>
+    <string name="widget_trends_in_more">in %1$s\u00A0+%2$d</string>
+    <string name="widget_trends_in_restricted">in restricted apps</string>
+    <string name="widget_trends_in_all">in all apps</string>
+    <string name="widget_trends_caption_last24h">Screen time %1$s, last 24 hours</string>
+    <string name="widget_trends_caption_today">Screen time %1$s, today</string>
+    <string name="widget_trends_combined_description">Screen time per day in the last two weeks, and per hour today</string>
+    <string name="widget_trends_combined_description_restricted">Time in restricted apps per day in the last two weeks, and per hour today</string>
+    <string name="widget_trends_hours_description_restricted">Time in restricted apps per hour in the last 24 hours</string>
+    <string name="widget_trends_days_description_restricted">Time in restricted apps per day in the last two weeks</string>
     <string name="widget_trends_average">%1$s a day over the last week</string>
     <string name="widget_trends_average_same">%1$s a day, the same as the week before</string>
     <string name="widget_trends_average_less">%1$s a day, %2$d%% less than the week before</string>

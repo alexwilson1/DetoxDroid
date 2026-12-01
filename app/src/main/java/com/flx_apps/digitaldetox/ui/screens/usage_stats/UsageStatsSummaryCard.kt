@@ -35,6 +35,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun SummaryCardContent(
     totalMs: Long,
+    restrictedOnly: Boolean,
     deltaMs: Long?,
     timeFrame: TimeFrame,
     effectiveDays: Int,
@@ -50,7 +51,10 @@ fun SummaryCardContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.usageStats_screenTime),
+                    text = stringResource(
+                        if (restrictedOnly) R.string.usageStats_scope_restricted
+                        else R.string.usageStats_screenTime
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

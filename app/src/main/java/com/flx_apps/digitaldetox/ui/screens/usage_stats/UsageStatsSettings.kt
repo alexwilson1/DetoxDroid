@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.data.DataStorePropertyTransformer
+import com.flx_apps.digitaldetox.rules.RestrictedApps
 import com.flx_apps.digitaldetox.util.appCategory
 
 /** User preferences of the usage stats screen (not tied to any detox feature). */
@@ -41,6 +42,14 @@ object UsageStatsSettings {
     )
 
     /**
+     * Whether the numbers are about the apps the groups restrict rather than about every app. The
+     * phone being on is not a problem in itself, the time in the apps one wants out of is.
+     */
+    var restrictedOnly: Boolean by DataStoreProperty(
+        booleanPreferencesKey("UsageStatsScreen_restrictedOnly"), true
+    )
+
+    /**
      * Whether DetoxDroid counts the time on each website in the browsers it can read. Off until
      * the user switches it on: it means reading the address bar of every browser all the time,
      * which nothing else asks for, and a list of sites is closer to a browsing history than
@@ -60,8 +69,23 @@ class UsageExclusions(private val context: Context) {
     val apps: Set<String> = UsageStatsSettings.excludedApps
     val categories: Set<Int> = UsageStatsSettings.excludedCategories
 
-    val isEmpty: Boolean get() = apps.isEmpty() && categories.isEmpty()
+    /** The only apps that count, or null where all of them do: so chosen, or none restricted. */
+    val restricted: RestrictedApps? =
+        if (UsageStatsSettings.restrictedOnly) RestrictedApps.current(context).takeUnless { it.isEmpty }
+        else null
 
-    fun excludes(packageName: String): Boolean = packageName in apps ||
+    val restrictedOnly: Boolean get() = restricted != null
+
+    /** Whether everything counts. */
+    val isEmpty: Boolean get() = apps.isEmpty() && categories.isEmpty() && restricted == null
+
+    /** Whether [packageName] is left out of the numbers, for either reason. */
+    fun excludes(packageName: String): Boolean = !isInScope(packageName) || leavesOut(packageName)
+
+    /** Whether the numbers are about [packageName], before what the user left out of them. */
+    fun isInScope(packageName: String): Boolean = restricted == null || packageName in restricted
+
+    /** Whether the user left [packageName] out, by name or by its category. */
+    fun leavesOut(packageName: String): Boolean = packageName in apps ||
             (categories.isNotEmpty() && context.appCategory(packageName) in categories)
 }

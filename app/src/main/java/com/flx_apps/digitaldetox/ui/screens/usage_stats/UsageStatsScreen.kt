@@ -190,6 +190,16 @@ fun UsageStatsScreen(
                     }
                 }
 
+                state.restrictedOnly?.let { restrictedOnly ->
+                    item {
+                        UsageScopeSelector(
+                            restrictedOnly = restrictedOnly,
+                            restrictedAppLabels = state.restrictedAppLabels,
+                            onSelected = { viewModel.setRestrictedOnly(it) }
+                        )
+                    }
+                }
+
                 if (state.isSelfMeasured) {
                     item {
                         ElevatedCard(shape = CARD_SHAPE, modifier = Modifier.fillMaxWidth()) {
@@ -369,8 +379,13 @@ fun UsageStatsScreen(
                         ) {
                             Text(
                                 stringResource(
-                                    if (hasUsageAccess) R.string.usageStats_noData
-                                    else R.string.usageStats_usageAccessRequired
+                                    when {
+                                        !hasUsageAccess -> R.string.usageStats_usageAccessRequired
+                                        state.restrictedOnly == true ->
+                                            R.string.usageStats_noRestrictedApps
+
+                                        else -> R.string.usageStats_noData
+                                    }
                                 ), style = MaterialTheme.typography.bodyLarge
                             )
                             if (!hasUsageAccess) {

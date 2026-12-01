@@ -28,6 +28,20 @@ class TrendsSummaryTest {
     }
 
     @Test
+    fun todaysHoursBeginAtMidnightAndEndNow() {
+        val midnight = 1_000 * HOUR_MS
+        val hours = TrendsSummary.hoursOfDay(
+            listOf(
+                // over midnight, and over an hour's edge
+                midnight - 600_000L to midnight + 60_000L,
+                midnight + HOUR_MS - 120_000L to midnight + HOUR_MS + 180_000L
+            ), midnight, now = midnight + 2 * HOUR_MS + 1L
+        )
+        assertEquals(listOf(180_000L, 180_000L, 0L), hours.take(3))
+        assertEquals(List(21) { null }, hours.drop(3))
+    }
+
+    @Test
     fun aWeekIsComparedToTheOneBeforeWithoutToday() {
         val trend = summary(List(7) { 200L } + List(7) { 150L } + listOf(9_999L))
         assertEquals(150L, trend.weekAverageMs)
@@ -45,7 +59,10 @@ class TrendsSummaryTest {
     @Test
     fun theLargestLayoutThatFitsIsPicked() {
         assertEquals(TrendsWidgetTier.Numbers, TrendsWidgetTier.pick(120f, 60f))
-        assertEquals(TrendsWidgetTier.Day, TrendsWidgetTier.pick(300f, 120f))
+        // one row, up to the tallest rows launchers have
+        assertEquals(TrendsWidgetTier.Row, TrendsWidgetTier.pick(300f, 50f))
+        assertEquals(TrendsWidgetTier.LabeledRow, TrendsWidgetTier.pick(300f, 120f))
+        assertEquals(TrendsWidgetTier.Day, TrendsWidgetTier.pick(300f, 160f))
         assertEquals(TrendsWidgetTier.Both, TrendsWidgetTier.pick(300f, 260f))
     }
 }

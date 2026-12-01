@@ -39,12 +39,34 @@ interface SupportsScheduleFeature {
                 itemToString = { it.toString() })
         )
 
-        override fun isScheduled(atDateTime: LocalDateTime): Boolean {
-            return scheduleRules.isEmpty() || scheduleRules.any {
-                it.isActive(atDateTime)
-            }
-        }
+        override fun isScheduled(atDateTime: LocalDateTime): Boolean =
+            scheduleRules.isScheduled(atDateTime)
     }
+}
+
+/**
+ * Whether these rules have a feature active at [atDateTime]. No rules at all means always: a
+ * feature without a schedule simply runs.
+ */
+fun Collection<FeatureScheduleRule>.isScheduled(atDateTime: LocalDateTime): Boolean =
+    isEmpty() || any { it.isActive(atDateTime) }
+
+/**
+ * The next moment after [from] at which any of these rules could start or end, or null when there
+ * is nothing to wait for (no rules means the feature simply runs).
+ *
+ * Candidates are generated for every calendar day rather than only for the days a rule applies to,
+ * so the answer can name a boundary that turns out to change nothing. Waking up for one of those
+ * costs a re-evaluation that finds the same set of active features, which is cheaper than the
+ * arithmetic that would be needed to rule it out.
+ */
+fun Collection<FeatureScheduleRule>.nextTransitionAfter(from: LocalDateTime): LocalDateTime? {
+    if (isEmpty()) return null
+    val boundaries = flatMap { listOf(it.start, it.end) }.distinct()
+    return (0L..7L).asSequence().flatMap { dayOffset ->
+        val date = from.toLocalDate().plusDays(dayOffset)
+        boundaries.asSequence().map { date.atTime(it) }
+    }.filter { it.isAfter(from) }.minOrNull()
 }
 
 /**
@@ -105,18 +127,18 @@ data class FeatureScheduleRule(
                 // timeOfDay is e.g. 03:00, so set fromTime to 00:00 and imagine dayOfWeek as still yesterday
                 fromTime = LocalTime.of(0, 0)
                 dayOfWeek = dayOfWeek.minus(1)
-            } else if (atTime.isAfter(fromTime)) {
+            } else if (!atTime.isBefore(fromTime)) {
                 // timeOfDay is e.g. 21:00, so set toTime to 23:59:59 (midnight)
                 toTime = LocalTime.of(23, 59, 59, 999999999)
             }
         }
-        
+
         // the rule is active if the current day of week is in the list of days of week and the
-        // current time is between fromTime and toTime or fromTime == toTime (then the whole day is
-        // considered active)
-        return (daysOfWeek.isEmpty() || daysOfWeek.contains(dayOfWeek)) && ((atTime.isAfter(fromTime) && atTime.isBefore(
-            toTime
-        )) || (fromTime == toTime))
+        // current time is between fromTime (inclusive) and toTime (exclusive), or
+        // fromTime == toTime (then the whole day is considered active)
+        return (daysOfWeek.isEmpty() || daysOfWeek.contains(dayOfWeek)) && ((!atTime.isBefore(
+            fromTime
+        ) && atTime.isBefore(toTime)) || (fromTime == toTime))
     }
 
     fun copyWith(

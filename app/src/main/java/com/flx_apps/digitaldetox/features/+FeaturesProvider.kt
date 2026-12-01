@@ -3,9 +3,12 @@ package com.flx_apps.digitaldetox.features
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.OneMinuteInMs
 import com.flx_apps.digitaldetox.feature_types.Feature
+import com.flx_apps.digitaldetox.feature_types.FeatureId
 import com.flx_apps.digitaldetox.feature_types.OnAppOpenedSubscriptionFeature
 import com.flx_apps.digitaldetox.feature_types.OnScreenTurnedOffSubscriptionFeature
 import com.flx_apps.digitaldetox.feature_types.OnScrollEventSubscriptionFeature
+import com.flx_apps.digitaldetox.rules.RuleGroups
+import com.flx_apps.digitaldetox.rules.Rules
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidState
 
@@ -28,7 +31,9 @@ object FeaturesProvider {
         DoNotDisturbFeature,
         BreakDoomScrollingFeature,
         DisableAppsFeature,
-        PauseButtonFeature
+        PauseButtonFeature,
+        EmergencyBrakeFeature,
+        CommitmentPasswordFeature
     )
 
     /**
@@ -42,39 +47,73 @@ object FeaturesProvider {
      */
     private var lastActiveFeaturesReload = 0L
 
+    private var _activeFeatures = setOf<Feature>()
+
     /**
      * A list of all currently active features. This list is reloaded only every minute to reduce the
      * number of calls to [Feature.isActive] for performance reasons.
      * @see Feature.isActive
      * @see lastActiveFeaturesReload
      */
-    var activeFeatures = mutableSetOf<Feature>()
+    val activeFeatures: Set<Feature>
         get() {
             // reload active features every minute to reduce the number of calls to isActive()
             // for performance reasons
             if (System.currentTimeMillis() - lastActiveFeaturesReload > OneMinuteInMs) {
-                val newActiveFeatures = featureList.filter { it.isActive() }.toMutableSet()
-                if (DetoxDroidAccessibilityService.updateState() != DetoxDroidState.Inactive) {
-                    field.forEach { feature ->
-                        if (!newActiveFeatures.contains(feature)) {
-                            feature.onPause(DetoxDroidApplication.appContext)
-                        }
-                    }
-                }
-                field = featureList.filter { it.isActive() }.toMutableSet()
-                lastActiveFeaturesReload = System.currentTimeMillis()
+                reload(notifyTransitions = true)
             }
-            return field
+            return _activeFeatures
         }
 
     /**
      * Forces a reload of the active features. This is useful if the active state of a feature is
      * known to have changed (e.g. when the user has changed the schedule), but the active features
-     * have not been reloaded yet.
+     * have not been reloaded yet. The callers of this know what they changed and start or stop the
+     * affected feature themselves, so this reload stays quiet.
      */
-    fun reloadActiveFeatures() {
-        lastActiveFeaturesReload = 0L
-        activeFeatures
+    fun reloadActiveFeatures() = reload(notifyTransitions = false)
+
+    /**
+     * Applies a schedule boundary that has been crossed, starting and stopping the features it
+     * affects. [activeFeatures] already does this when it is read, but only a read makes it happen,
+     * and on a phone nobody touches the next read can be an hour late. Do Not Disturb is the case
+     * that shows: left on past the end of its window, it silences calls until the user next picks
+     * the phone up and something happens to ask which features are active.
+     */
+    fun applyScheduleTransitions() = reload(notifyTransitions = true)
+
+    private fun reload(notifyTransitions: Boolean) {
+        val previouslyActive = _activeFeatures
+        _activeFeatures = featureList.filter { it.isActive() }.toSet()
+        lastActiveFeaturesReload = System.currentTimeMillis()
+        // the new set is in place before any callback runs: onStart/onPause read activeFeatures
+        // themselves, and would otherwise walk straight back into another reload
+        if (notifyTransitions) {
+            notifyScheduleTransitions(previouslyActive, _activeFeatures)
+            // a group's window opening or closing changes nothing about which features are
+            // active, only what they do with the app in front
+            Rules.applyScheduleTransitions()
+        }
+    }
+
+    /**
+     * Starts and stops the features whose schedule just opened or closed. Every other way a feature
+     * changes its active state runs through someone who can start or stop it on the spot; a
+     * schedule boundary is passed with nobody watching, and a feature that is not started applies
+     * none of its effects until the next app switch happens to reach it.
+     */
+    private fun notifyScheduleTransitions(previouslyActive: Set<Feature>, active: Set<Feature>) {
+        val state = DetoxDroidAccessibilityService.updateState()
+        if (state == DetoxDroidState.Inactive) return
+        previouslyActive.forEach {
+            if (it !in active) it.onPause(DetoxDroidApplication.appContext)
+        }
+        // a pause is supposed to leave everything off; PauseButtonFeature.resume() starts the
+        // features that are active by then
+        if (state != DetoxDroidState.Active) return
+        active.forEach {
+            if (it !in previouslyActive) it.onStart(DetoxDroidApplication.appContext)
+        }
     }
 
     /**
@@ -93,6 +132,8 @@ object FeaturesProvider {
                 DetoxDroidApplication.appContext
             )
         }
+        // the Pause feature decides whether the notification shows and whether it offers a pause
+        DetoxDroidAccessibilityService.instance?.updateForegroundNotification()
     }
 
     /**
@@ -119,5 +160,13 @@ object FeaturesProvider {
     fun getFeatureById(id: String): Feature? {
         return featureMap[id]
     }
+
+    /**
+     * Whether the settings of the feature or group with [id] can't be changed right now, because
+     * the commitment password protects them or a running brake does. [RuleGroups.LOCK_ID] asks
+     * about the groups as a whole.
+     */
+    fun areSettingsLocked(id: String): Boolean =
+        CommitmentPasswordFeature.isFeatureLocked(id) || EmergencyBrakeFeature.locksSettings(id)
 }
 

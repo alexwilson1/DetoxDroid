@@ -1,299 +1,718 @@
-import android.content.pm.PackageManager
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
+package com.flx_apps.digitaldetox.ui.screens.app_exceptions
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.FilterChip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Badge
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SearchBar
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.feature_types.AppExceptionListType
-import com.flx_apps.digitaldetox.feature_types.FeatureId
-import com.flx_apps.digitaldetox.ui.screens.app_exceptions.AppExceptionItem
-import com.flx_apps.digitaldetox.ui.screens.app_exceptions.AppExceptionsViewModel
-import com.flx_apps.digitaldetox.ui.screens.nav_host.NavViewModel
-import com.flx_apps.digitaldetox.ui.widgets.Center
-import com.flx_apps.digitaldetox.ui.widgets.InfoCard
-import kotlinx.coroutines.runBlocking
+import com.flx_apps.digitaldetox.ui.screens.feature.LocalSettingsLocked
+import com.flx_apps.digitaldetox.ui.screens.feature.commitment_password.PasswordLockGate
+import com.flx_apps.digitaldetox.ui.screens.feature.commitment_password.SettingsLockBannerIfNeeded
+import com.flx_apps.digitaldetox.ui.widgets.AppBarBackButton
+import com.flx_apps.digitaldetox.ui.widgets.IconCard
+import com.flx_apps.digitaldetox.ui.widgets.OptionsRow
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppFilterSheet
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppTypeFilter
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppListTab
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppListTabSelector
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppListSectionHeader
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppSelectionListItem
+import com.flx_apps.digitaldetox.ui.widgets.apps.AppSelectionTopBar
 
 /**
- * This screen allows the user to manage the app exceptions for a feature.
+ * This screen allows the user to manage the apps and websites of a group (or of a feature that
+ * still has a list of its own, see [com.flx_apps.digitaldetox.rules.RuleOwners]).
  *
- * It displays a list of all installed apps that are either not affected or only affected by the
- * feature (depending on whether the user sets the exceptions as "›blocklisted" or "allowlisted").
+ * It displays all installed apps and lets the user decide whether the group should cover all
+ * apps except selected ones, or only selected ones.
+ * @param featureId the id of the group or feature whose list it is
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageAppExceptionsScreen(
-    featureId: FeatureId,
-    navViewModel: NavViewModel = NavViewModel.navViewModel(),
+    featureId: String,
     appExceptionsViewModel: AppExceptionsViewModel = AppExceptionsViewModel.withFeatureId(featureId),
 ) {
     var showSearchBar by remember { mutableStateOf(false) }
-    val listType = appExceptionsViewModel.exceptionListType
-
-    Scaffold(topBar = {
-        TopAppBar(navigationIcon = {
-            IconButton(onClick = {
-                navViewModel.onBackPress()
-            }) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack, contentDescription = "Back"
-                )
-            }
-        }, title = {
-            AnimatedContent(targetState = showSearchBar, label = "ToggleSearchBar") {
-                AnimatedVisibility(visible = it) {
-                    SearchBar(query = appExceptionsViewModel.query.value ?: "",
-                        onQueryChange = { query ->
-                            appExceptionsViewModel.filterApps(query)
-                        },
-                        onSearch = {},
-                        active = false,
-                        onActiveChange = {},
-                        trailingIcon = {
-                            IconButton(onClick = {
-                                showSearchBar = !showSearchBar
-                                if (!showSearchBar) {
-                                    appExceptionsViewModel.filterApps("")
-                                }
-                            }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close, contentDescription = "Close"
-                                )
-                            }
-                        }) {}
-                }
-                AnimatedVisibility(visible = !it) {
-                    Text(stringResource(id = if (listType == AppExceptionListType.NOT_LIST) R.string.feature_settings_exceptions else R.string.feature_settings_inclusions))
-                }
-            }
-        }, actions = {
-            AnimatedContent(targetState = showSearchBar, label = "ToggleSearchBar") {
-                AnimatedVisibility(visible = !it) {
-                    IconButton(onClick = {
-                        showSearchBar = !showSearchBar
-                    }) {
-                        Icon(
-                            imageVector = Icons.Default.Search, contentDescription = "Search"
-                        )
+    var listTab by rememberSaveable { mutableStateOf(AppListTab.APPS) }
+    PasswordLockGate(featureId = featureId, showBanner = false) {
+        val settingsLocked = LocalSettingsLocked.current
+        Scaffold(topBar = {
+            AppSelectionTopBar(
+                title = stringResource(id = R.string.feature_settings_exceptions),
+                showSearchBar = showSearchBar,
+                searchQuery = appExceptionsViewModel.query.value,
+                onSearchQueryChange = { query ->
+                    appExceptionsViewModel.filterApps(query)
+                },
+                onToggleSearch = {
+                    showSearchBar = !showSearchBar
+                    if (!showSearchBar) {
+                        appExceptionsViewModel.filterApps("")
                     }
-                }
+                },
+                navigationIcon = { AppBarBackButton() },
+                searchContentDescription = stringResource(id = R.string.action_search),
+                closeSearchContentDescription = stringResource(id = R.string.action_search_close),
+                // the filters are about apps: system or not, and the app's category
+                onOpenFilters = if (listTab == AppListTab.APPS) {
+                    { appExceptionsViewModel.setShowListSettingsSheet(true) }
+                } else null,
+                filtersEnabled = !settingsLocked,
+                filtersContentDescription = stringResource(id = R.string.action_filter),
+            )
+        }) {
+            if (appExceptionsViewModel.showListSettingsSheet.collectAsState().value) {
+                AppExceptionsListSettingsSheet()
             }
-            IconButton(onClick = { appExceptionsViewModel.setShowListSettingsSheet(true) }) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "Open Exception List Settings"
+            Column(modifier = Modifier.padding(paddingValues = it)) {
+                SettingsLockBannerIfNeeded(featureId = featureId)
+                InstalledAppsList(
+                    settingsLocked = settingsLocked,
+                    listTab = listTab,
+                    onListTabSelected = { listTab = it }
                 )
             }
-        })
-    }) {
-        if (appExceptionsViewModel.showListSettingsSheet.collectAsState().value) {
-            AppExceptionsListSettingsSheet()
-        }
-        Box(modifier = Modifier.padding(paddingValues = it)) {
-            // Content of the screen
-            InstalledAppsList()
         }
     }
 }
 
 /**
- * Displays a list of all installed apps that are either not affected or only affected by the
- * feature (depending on whether the user sets the exceptions as "blocklisted" or "allowlisted").
+ * Displays the list of installed apps so the user can select apps for the current scope mode, and
+ * on its second half the websites (see [websiteSections]).
+ *
+ * Selected apps float to the top in their own section (same pattern as the minimal-launcher
+ * widget configurator), so the feature's effective scope is visible at a glance. Because rows
+ * keep their key across sections, toggling one animates it to its new place.
+ *
+ * The switch between apps and websites sticks to the top, so the other half is never more than a
+ * tap away. Under it each half has its own scope card, as apps and websites each have a list type
+ * of their own; the card scrolls away with the list.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InstalledAppsList(
+    settingsLocked: Boolean,
+    listTab: AppListTab,
+    onListTabSelected: (AppListTab) -> Unit,
     appExceptionsViewModel: AppExceptionsViewModel = viewModel()
 ) {
     val appExceptions = appExceptionsViewModel.appExceptionItems.collectAsState().value
-    val listType = appExceptionsViewModel.exceptionListType
-
-    if (appExceptions.isNullOrEmpty()) {
-        Center {
-            if (appExceptions == null) {
-                CircularProgressIndicator(modifier = Modifier.size(48.dp))
-            } else {
-                Text(stringResource(id = R.string.feature_settings_exceptions_empty))
+    val sites = appExceptionsViewModel.sites.collectAsState().value
+    val collections = appExceptionsViewModel.collections.collectAsState().value
+    val browsers = appExceptionsViewModel.browsers.collectAsState().value
+    val uncoveredUnreadable =
+        appExceptionsViewModel.uncoveredUnreadableBrowsers.collectAsState().value
+    val websitesInBrowsers = WebsitesInBrowsers(
+        readable = browsers?.readable.orEmpty().mapTo(mutableSetOf()) { it.packageName },
+        unreadable = browsers?.unreadable.orEmpty().mapTo(mutableSetOf()) { it.packageName },
+        appListType = appExceptionsViewModel.exceptionListType.collectAsState().value,
+        websiteListType = appExceptionsViewModel.websiteListType.collectAsState().value,
+        websiteCount = appExceptionsViewModel.selectedWebsiteCount.collectAsState().value,
+    )
+    val context = LocalContext.current
+    val advancedListed = collections.any { it.collection.advanced && it.checked }
+    var advancedExpanded by rememberSaveable { mutableStateOf(advancedListed) }
+    // a collection in the list is never out of sight, also when "Copy from…" brought it in
+    LaunchedEffect(advancedListed) { if (advancedListed) advancedExpanded = true }
+    LazyColumn {
+        // the switch sits on the screen's background, so the list scrolling under it as it sticks
+        // does not show through
+        stickyHeader(key = "listTab") {
+            Surface(color = MaterialTheme.colorScheme.background) {
+                AppListTabSelector(
+                    selected = listTab,
+                    onSelected = onListTabSelected,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    counts = mapOf(
+                        AppListTab.APPS to
+                                appExceptionsViewModel.selectedAppCount.collectAsState().value,
+                        AppListTab.WEBSITES to websitesInBrowsers.websiteCount,
+                    )
+                )
             }
         }
-    } else {
-        LazyColumn {
-            item {
-                val descriptionResId = if (listType == AppExceptionListType.NOT_LIST) {
-                    R.string.feature_settings_exceptions_description
-                } else {
-                    R.string.feature_settings_inclusions_description
-                }
-                InfoCard(infoText = stringResource(id = descriptionResId))
+        when (listTab) {
+            AppListTab.APPS -> {
+                item(key = "appListType") { AppsListTypeCard(settingsLocked = settingsLocked) }
+                appSections(appExceptions, settingsLocked, websitesInBrowsers)
             }
-            items(appExceptions, key = { item -> item.packageName }) { appException ->
-                AppExceptionListItem(appException)
+
+            AppListTab.WEBSITES -> {
+                item(key = "websiteListType") {
+                    WebsitesListTypeCard(
+                        settingsLocked = settingsLocked,
+                        onShowApps = { onListTabSelected(AppListTab.APPS) }
+                    )
+                }
+                websiteSections(
+                    sites = sites,
+                    collections = collections,
+                    browsers = browsers,
+                    // with every website covered, a browser DetoxDroid cannot read is a way around
+                    // it, unless the browser itself is covered as an app
+                    uncoveredBrowsers = if (
+                        websitesInBrowsers.websiteListType == AppExceptionListType.NOT_LIST
+                    ) uncoveredUnreadable else emptyList(),
+                    onShowApps = { onListTabSelected(AppListTab.APPS) },
+                    query = appExceptionsViewModel.query.value,
+                    collectionTitle = { context.getString(it.title) },
+                    settingsLocked = settingsLocked,
+                    listType = websitesInBrowsers.websiteListType,
+                    advancedExpanded = advancedExpanded,
+                    onToggleAdvanced = { advancedExpanded = !advancedExpanded },
+                    onAddWebsite = appExceptionsViewModel::addWebsite,
+                    onToggleWebsite = appExceptionsViewModel::toggleWebsite,
+                    copyButton = { CopyExceptionsFromButton(settingsLocked = settingsLocked) },
+                )
             }
         }
     }
+}
+
+/** The app half of the list: the selected apps, then all the others. */
+private fun LazyListScope.appSections(
+    appExceptions: List<AppExceptionItem>?,
+    settingsLocked: Boolean,
+    websitesInBrowsers: WebsitesInBrowsers,
+) {
+    if (appExceptions == null) {
+        item(key = "loading") {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(32.dp))
+            }
+        }
+        return
+    }
+    val (selected, available) = appExceptions.partition { it.isException }
+    item(key = "selectedHeader") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AppListSectionHeader(stringResource(id = R.string.appList_section_selected))
+            CopyExceptionsFromButton(settingsLocked = settingsLocked)
+        }
+    }
+    if (selected.isEmpty()) {
+        item(key = "selectedEmpty") {
+            Text(
+                text = stringResource(id = R.string.appList_selected_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    } else {
+        items(selected, key = { item -> item.appInfo.packageName }) { appException ->
+            AppExceptionListItem(
+                appException,
+                supportingText = websitesInBrowsers.lineFor(appException),
+                modifier = Modifier.animateItem()
+            )
+        }
+    }
+    item(key = "availableHeader") {
+        AppListSectionHeader(stringResource(id = R.string.appList_section_available))
+    }
+    if (available.isEmpty()) {
+        item(key = "availableEmpty") {
+            Text(
+                text = stringResource(id = R.string.feature_settings_exceptions_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    } else {
+        items(available, key = { item -> item.appInfo.packageName }) { appException ->
+            AppExceptionListItem(
+                appException,
+                supportingText = websitesInBrowsers.lineFor(appException),
+                modifier = Modifier.animateItem()
+            )
+        }
+    }
+}
+
+/**
+ * "Copy from…" next to the "Selected apps" header: takes over another feature's app selection.
+ * Only rendered when at least one other feature actually has apps selected.
+ */
+@Composable
+private fun CopyExceptionsFromButton(
+    settingsLocked: Boolean, viewModel: AppExceptionsViewModel = viewModel()
+) {
+    val copySources = viewModel.copySources.collectAsState().value
+    if (copySources.isEmpty()) return
+    var showDialog by remember { mutableStateOf(false) }
+
+    OutlinedButton(
+        onClick = { showDialog = true },
+        enabled = !settingsLocked,
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .height(32.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.ContentCopy,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = stringResource(id = R.string.feature_settings_exceptions_copyFrom),
+            style = MaterialTheme.typography.labelMedium
+        )
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(stringResource(id = R.string.feature_settings_exceptions_copyFrom_dialogTitle)) },
+            text = {
+                Column {
+                    Text(
+                        text = stringResource(id = R.string.feature_settings_exceptions_copyFrom_dialogHint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    copySources.forEach { source ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.copyExceptionsFrom(source.featureId)
+                                    showDialog = false
+                                }
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = source.title)
+                            Text(
+                                text = if (source.websiteCount > 0) {
+                                    stringResource(
+                                        id = R.string.feature_settings_exceptions_copyFrom_appAndWebsiteCount,
+                                        source.appCount, source.websiteCount
+                                    )
+                                } else {
+                                    stringResource(
+                                        id = R.string.feature_settings_exceptions_copyFrom_appCount,
+                                        source.appCount
+                                    )
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(id = R.string.action_cancel))
+                }
+            }
+        )
+    }
+}
+
+/**
+ * The scope card of the app half: which apps the feature covers. Features with both list types
+ * offer the choice (settings icon); Disable Apps only explains its fixed scope (info icon).
+ */
+@Composable
+private fun AppsListTypeCard(
+    settingsLocked: Boolean, viewModel: AppExceptionsViewModel = viewModel()
+) {
+    val listType = viewModel.exceptionListType.collectAsState().value
+    val count = viewModel.selectedAppCount.collectAsState().value
+    val allowed = viewModel.scope.listTypes
+    ListTypeCard(
+        options = mapOf(
+            R.string.feature_settings_exceptions_listType_notList to AppExceptionListType.NOT_LIST,
+            R.string.feature_settings_exceptions_listType_onlyList to AppExceptionListType.ONLY_LIST
+        ).filterValues { it in allowed },
+        selected = listType,
+        selectedCount = count,
+        switchArg = count,
+        summary = appsSummary(listType, count),
+        switchTexts = SwitchListTypeTexts(
+            title = R.string.feature_settings_exceptions_switchListType_title,
+            toNotList = R.string.feature_settings_exceptions_switchListType_toNotList,
+            toOnlyList = R.string.feature_settings_exceptions_switchListType_toOnlyList,
+        ),
+        settingsLocked = settingsLocked,
+        onSelect = viewModel::setExceptionListType,
+    )
+}
+
+/**
+ * The scope card of the website half: which websites the feature covers. While only the selected
+ * ones count, it also names the browsers the app half covers, where every website counts anyway,
+ * with a way over to them.
+ */
+@Composable
+private fun WebsitesListTypeCard(
+    settingsLocked: Boolean,
+    onShowApps: () -> Unit,
+    viewModel: AppExceptionsViewModel = viewModel()
+) {
+    val listType = viewModel.websiteListType.collectAsState().value
+    val count = viewModel.selectedWebsiteCount.collectAsState().value
+    val collections = viewModel.selectedCollectionCount.collectAsState().value
+    val coveredBrowsers = viewModel.browsersCoveredAsApps.collectAsState().value
+    ListTypeCard(
+        options = mapOf(
+            R.string.feature_settings_exceptions_listType_notList_websites to
+                    AppExceptionListType.NOT_LIST,
+            R.string.feature_settings_exceptions_listType_onlyList_websites to
+                    AppExceptionListType.ONLY_LIST
+        ).filterValues { it in viewModel.allowedWebsiteListTypes },
+        selected = listType,
+        selectedCount = count,
+        switchArg = websiteCountPhrase(sites = count - collections, collections = collections),
+        summary = websitesSummary(listType, sites = count - collections, collections = collections),
+        switchTexts = SwitchListTypeTexts(
+            title = R.string.feature_settings_exceptions_switchListType_title_websites,
+            toNotList = R.string.feature_settings_exceptions_switchListType_toNotList_websites,
+            toOnlyList = R.string.feature_settings_exceptions_switchListType_toOnlyList_websites,
+        ),
+        settingsLocked = settingsLocked,
+        onSelect = viewModel::setWebsiteListType,
+    ) {
+        if (listType == AppExceptionListType.ONLY_LIST && coveredBrowsers.isNotEmpty()) {
+            Text(
+                text = pluralStringResource(
+                    id = R.plurals.websites_coveredBrowsers,
+                    count = coveredBrowsers.size,
+                    joinedNames(coveredBrowsers)
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            TextButton(
+                onClick = onShowApps,
+                contentPadding = PaddingValues(horizontal = 0.dp)
+            ) {
+                Text(text = stringResource(id = R.string.websites_showApps))
+            }
+        }
+    }
+}
+
+/** What [SwitchListTypeDialog] says, for the half of the list it is about. */
+private data class SwitchListTypeTexts(
+    @StringRes val title: Int,
+    @StringRes val toNotList: Int,
+    @StringRes val toOnlyList: Int,
+)
+
+/**
+ * The scope card of one half of the list: a title, the choice of list type where [options] holds
+ * more than one, the [summary] of what is covered, and [extra] content below it.
+ *
+ * @param selectedCount How many entries are selected; switching the type asks first unless none.
+ * @param switchArg How [SwitchListTypeDialog] names the selection, the format argument of its text.
+ */
+@Composable
+private fun ListTypeCard(
+    options: Map<Int, AppExceptionListType>,
+    selected: AppExceptionListType,
+    selectedCount: Int,
+    switchArg: Any,
+    summary: String,
+    switchTexts: SwitchListTypeTexts,
+    settingsLocked: Boolean,
+    onSelect: (AppExceptionListType, Boolean) -> Unit,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    val choosable = options.size > 1
+    var pendingListType by remember { mutableStateOf<AppExceptionListType?>(null) }
+
+    IconCard(icon = if (choosable) Icons.Default.Settings else Icons.Default.Info) {
+        Text(
+            text = stringResource(id = R.string.feature_settings_exceptions_listType),
+            style = MaterialTheme.typography.titleSmall
+        )
+        if (choosable) {
+            OptionsRow(options = options, selectedOption = selected, onOptionSelected = {
+                if (settingsLocked) return@OptionsRow
+                val newType = it as AppExceptionListType
+                if (newType == selected) return@OptionsRow
+                // a non-empty selection changes meaning with the type: the entries the feature
+                // was limited to become the ones it spares. Ask before carrying it over.
+                if (selectedCount > 0) {
+                    pendingListType = newType
+                } else {
+                    onSelect(newType, false)
+                }
+            })
+        }
+        Text(text = summary, modifier = Modifier.padding(top = 6.dp))
+        extra()
+    }
+
+    pendingListType?.let { newType ->
+        SwitchListTypeDialog(
+            newType = newType,
+            selection = switchArg,
+            texts = switchTexts,
+            onKeep = {
+                onSelect(newType, false)
+                pendingListType = null
+            },
+            onClear = {
+                onSelect(newType, true)
+                pendingListType = null
+            },
+            onDismiss = { pendingListType = null })
+    }
+}
+
+/**
+ * Says what switching the list type does to the entries already selected, and offers to switch
+ * with them or with an empty list.
+ */
+@Composable
+private fun SwitchListTypeDialog(
+    newType: AppExceptionListType,
+    selection: Any,
+    texts: SwitchListTypeTexts,
+    onKeep: () -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(id = texts.title)) },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(
+                        id = if (newType == AppExceptionListType.NOT_LIST) texts.toNotList
+                        else texts.toOnlyList,
+                        selection
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                listOf(
+                    R.string.feature_settings_exceptions_switchListType_keep to onKeep,
+                    R.string.feature_settings_exceptions_switchListType_clear to onClear
+                ).forEach { (labelRes, onClick) ->
+                    Text(
+                        text = stringResource(id = labelRes),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onClick)
+                            .padding(vertical = 12.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(id = R.string.action_cancel))
+            }
+        }
+    )
+}
+
+/**
+ * What the app half says about the websites inside a browser, see [lineFor]. On this half a
+ * browser is an app; the websites it shows go by the other half, and by the browser where that
+ * only counts the websites it lists.
+ */
+private data class WebsitesInBrowsers(
+    val readable: Set<String>,
+    val unreadable: Set<String>,
+    val appListType: AppExceptionListType,
+    val websiteListType: AppExceptionListType,
+    val websiteCount: Int,
+)
+
+/**
+ * The line under a browser on the app half that says on which of its websites the feature is
+ * active, once websites matter to the feature at all. It follows the checkbox: a browser the
+ * feature covers as an app has every website covered, unless the website half spares some.
+ */
+@Composable
+private fun WebsitesInBrowsers.lineFor(item: AppExceptionItem): String? {
+    val packageName = item.appInfo.packageName
+    val sparesWebsites = websiteListType == AppExceptionListType.NOT_LIST
+    if (websiteCount == 0 && !sparesWebsites) return null
+    if (packageName in unreadable) {
+        return stringResource(id = R.string.appList_browser_websites_unreadable)
+    }
+    if (packageName !in readable) return null
+    val coveredAsApp = (appListType == AppExceptionListType.ONLY_LIST) == item.isException
+    return stringResource(
+        id = when {
+            sparesWebsites && websiteCount > 0 -> R.string.appList_browser_websites_allExcept
+            sparesWebsites || coveredAsApp -> R.string.appList_browser_websites_all
+            else -> R.string.appList_browser_websites_only
+        }
+    )
 }
 
 /**
  * Displays an app exception item. It contains the app icon, name and a switch to toggle the
  * exception state.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppExceptionListItem(
-    item: AppExceptionItem, appExceptionsViewModel: AppExceptionsViewModel = viewModel()
+    item: AppExceptionItem,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    appExceptionsViewModel: AppExceptionsViewModel = viewModel()
 ) {
-    // load app icon
-    val packageManager = LocalContext.current.packageManager
-
-    val appIcon = try {
-        packageManager.getApplicationIcon(item.packageName)
-    } catch (e: PackageManager.NameNotFoundException) {
-        // icon could not be loaded
-        // this is usually the case for apps that are managed by a work profile
-        null // we return null here, so that no icon is displayed
-    }
-    val checkedState = remember {
-        mutableStateOf(item.isException)
-    }
-    androidx.compose.material3.ListItem(headlineContent = { Text(item.appName) },
-        supportingContent = {
-            // The supporting content contains the app category and whether the app is a system app
-            // or a user app.
-            Row {
-                if (item.isSystemApp) {
-                    Badge(containerColor = MaterialTheme.colorScheme.secondary) {
-                        Text(text = "System", style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    Badge(containerColor = MaterialTheme.colorScheme.secondary) {
-                        Text(text = "User", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (item.appCategory.isNotBlank()) {
-                    Badge(
-                        containerColor = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(start = 4.dp)
-                    ) {
-                        Text(
-                            text = item.appCategory,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                }
-            }
-        },
-        trailingContent = {
-            Checkbox(checked = checkedState.value, onCheckedChange = {
-                runBlocking {
-                    checkedState.value = appExceptionsViewModel.toggleAppException(item.packageName)
-                        ?: checkedState.value
-                }
-            })
-        },
-        leadingContent = {
-            if (appIcon != null) {
-                Image(
-                    bitmap = appIcon.toBitmap(128, 128).asImageBitmap(),
-                    contentDescription = "App Icon",
-                    modifier = Modifier.size(48.dp)
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.CheckBoxOutlineBlank,
-                    contentDescription = "App Icon Placeholder",
-                    modifier = Modifier.size(48.dp)
-                )
-            }
+    val settingsLocked = LocalSettingsLocked.current
+    AppSelectionListItem(
+        packageName = item.appInfo.packageName,
+        appName = item.appInfo.appName,
+        appCategory = item.appInfo.appCategory,
+        isBackgroundApp = !item.appInfo.hasLaunchIntent,
+        checked = item.isException,
+        modifier = modifier,
+        enabled = !settingsLocked,
+        supportingText = supportingText,
+        onCheckedChange = {
+            if (settingsLocked) return@AppSelectionListItem
+            appExceptionsViewModel.toggleAppException(item.appInfo.packageName)
         })
 }
 
 /**
  * The [AppExceptionsListSettingsSheet] provides methods to filter the list by system/user apps and
- * by the app category. It also allows the user to select whether the list should be treated as
- * "blocklist" or "allowlist".
+ * by the app category. The sheet itself is the shared [AppFilterSheet].
  */
-@OptIn(
-    ExperimentalMaterial3Api::class, ExperimentalMaterialApi::class, ExperimentalLayoutApi::class
-)
 @Composable
 fun AppExceptionsListSettingsSheet(
     viewModel: AppExceptionsViewModel = viewModel()
 ) {
-    ModalBottomSheet(onDismissRequest = {
-        viewModel.setShowListSettingsSheet(false)
-    }, sheetState = rememberModalBottomSheetState()) {
-        Column {
-            androidx.compose.material3.ListItem(headlineContent = { Text(stringResource(id = R.string.feature_settings_exceptions_filterByAppType)) },
-                supportingContent = {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FilterChip(selected = viewModel.showSystemApps.collectAsState().value,
-                            onClick = { viewModel.toggleShowSystemApps() }) {
-                            Text(text = "System apps")
-                        }
-                        FilterChip(selected = viewModel.showUserApps.collectAsState().value,
-                            onClick = { viewModel.toggleShowUserApps() }) {
-                            Text(text = "User apps")
-                        }
-                    }
-                })
-            androidx.compose.material3.ListItem(headlineContent = { Text(stringResource(id = R.string.feature_settings_exceptions_filterByCategory)) },
-                supportingContent = {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        viewModel.selectedAppCategories.collectAsState().value.forEach {
-                            FilterChip(
-                                onClick = { viewModel.toggleAppCategory(it.key) },
-                                selected = it.value
-                            ) {
-                                Text(text = it.key)
-                            }
-                        }
-                    }
-                })
-            // FIXME there should be a better way to do this, e.g. using Modifier.navigationBarsPadding(),
-            //  but I couldn't get it to work for some reason
-            Box(modifier = Modifier.height(48.dp))
-        }
+    AppFilterSheet(
+        appTypes = AppTypeFilter(
+            launchable = viewModel.showLaunchableApps.collectAsState().value,
+            background = viewModel.showBackgroundApps.collectAsState().value,
+            onToggleLaunchable = { viewModel.toggleShowLaunchableApps() },
+            onToggleBackground = { viewModel.toggleShowBackgroundApps() },
+        ),
+        categories = viewModel.selectedAppCategories.collectAsState().value,
+        onToggleCategory = { viewModel.toggleAppCategory(it) },
+        onDismiss = { viewModel.setShowListSettingsSheet(false) },
+    )
+}
+
+/**
+ * The line that says which apps a list covers, out of [count] selected: "Active only in 3
+ * selected apps."
+ */
+@Composable
+fun appsSummary(listType: AppExceptionListType, count: Int): String = when {
+    listType == AppExceptionListType.ONLY_LIST -> pluralStringResource(
+        id = R.plurals.feature_settings_exceptions_onlyListed, count = count, count
+    )
+
+    count == 0 -> stringResource(id = R.string.feature_settings_exceptions_allApps)
+    else -> pluralStringResource(
+        id = R.plurals.feature_settings_exceptions_notListed, count = count, count
+    )
+}
+
+/**
+ * The line that says which websites a list covers: "Active only on selected websites (2 websites,
+ * 1 list)." A list counts apart from the sites, since one can hold thousands of them.
+ */
+@Composable
+fun websitesSummary(listType: AppExceptionListType, sites: Int, collections: Int): String {
+    val none = sites + collections == 0
+    return when {
+        listType == AppExceptionListType.ONLY_LIST && none ->
+            stringResource(id = R.string.feature_settings_exceptions_noWebsites)
+
+        listType == AppExceptionListType.ONLY_LIST -> stringResource(
+            id = R.string.feature_settings_exceptions_onlyListed_websites,
+            websiteCountPhrase(sites, collections)
+        )
+
+        none -> stringResource(id = R.string.feature_settings_exceptions_allWebsites)
+        else -> stringResource(
+            id = R.string.feature_settings_exceptions_notListed_websites,
+            websiteCountPhrase(sites, collections)
+        )
     }
 }
+
+/** "2 websites, 1 list": what the website half holds, each kind counted where there is one. */
+@Composable
+fun websiteCountPhrase(sites: Int, collections: Int): String = buildList {
+    if (sites > 0) {
+        add(pluralStringResource(id = R.plurals.websites_count_sites, count = sites, sites))
+    }
+    if (collections > 0) {
+        add(
+            pluralStringResource(
+                id = R.plurals.websites_count_collections, count = collections, collections
+            )
+        )
+    }
+}.joinToString(", ")

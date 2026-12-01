@@ -1,10 +1,11 @@
 package com.flx_apps.digitaldetox.ui.screens.schedule
 
 import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
 import com.flx_apps.digitaldetox.feature_types.FeatureScheduleRule
 import com.flx_apps.digitaldetox.feature_types.SupportsScheduleFeature
-import com.flx_apps.digitaldetox.features.FeaturesProvider
-import com.flx_apps.digitaldetox.ui.screens.feature.FeatureViewModel
+import com.flx_apps.digitaldetox.rules.RuleOwners
 import com.flx_apps.digitaldetox.ui.screens.feature.FeatureViewModelFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,17 +30,34 @@ typealias ScheduleRuleId = Int
 typealias ScheduleRuleItem = Pair<ScheduleRuleId, FeatureScheduleRule>
 
 /**
- * The view model for the schedule screen. It contains the rules for when the feature should be
- * active or inactive (@see FeatureScheduleRule) and provides methods to add, edit and delete rules.
+ * The view model for the schedule screen. It contains the rules for when the group or feature
+ * should be active or inactive (@see FeatureScheduleRule) and provides methods to add, edit and
+ * delete rules. Whose schedule it is comes from the id the screen was opened with, see
+ * [RuleOwners].
  */
 @HiltViewModel
 class ScheduleViewModel @Inject constructor(
-    private val application: Application,
-    private val savedStateHandle: androidx.lifecycle.SavedStateHandle
-) : FeatureViewModel(application, savedStateHandle) {
-    companion object : FeatureViewModelFactory()
+    application: Application,
+    savedStateHandle: SavedStateHandle
+) : AndroidViewModel(application) {
+    companion object : FeatureViewModelFactory() {
+        /** The id of a rule that is being added and has no id of its own yet. */
+        const val NEW_RULE_ID: ScheduleRuleId = -1
 
-    private val scheduleFeature = feature as SupportsScheduleFeature
+        /**
+         * The times a new rule starts out with, and those an all-day rule gets when it stops
+         * being one.
+         */
+        val NewRuleWindow: Pair<LocalTime, LocalTime> = LocalTime.of(9, 0) to LocalTime.of(17, 0)
+    }
+
+    /** The id of the group (or feature) whose schedule this is. */
+    val ownerId: String = savedStateHandle["featureId"]!!
+
+    private val scheduleFeature: SupportsScheduleFeature = RuleOwners.schedule(ownerId)!!
+
+    /** Whether the owner is switched on, which is when the schedule is doing anything. */
+    val isOwnerEnabled: Boolean get() = RuleOwners.isEnabled(ownerId)
 
     private val _rules =
         MutableStateFlow(scheduleFeature.scheduleRules.associateBy { featureScheduleRule ->
@@ -54,11 +72,11 @@ class ScheduleViewModel @Inject constructor(
      * Shows the bottom sheet for adding/editing a rule.
      */
     fun showBottomSheet(
-        rule: ScheduleRuleItem = -1 to FeatureScheduleRule(
-            listOf(), LocalTime.of(0, 0), LocalTime.of(0, 0)
+        rule: ScheduleRuleItem = NEW_RULE_ID to FeatureScheduleRule(
+            listOf(), NewRuleWindow.first, NewRuleWindow.second
         )
     ) {
-        _dialogRule.value = rule.first to rule.second
+        _dialogRule.value = rule
     }
 
     /**
@@ -86,14 +104,14 @@ class ScheduleViewModel @Inject constructor(
      */
     fun onSaveClick() {
         val rule = _dialogRule.value!!
-        if (rule.first == -1) {
+        if (rule.first == NEW_RULE_ID) {
             _rules.value = _rules.value + (rule.second.hashCode() to rule.second)
         } else {
             _rules.value = _rules.value + rule
         }
         scheduleFeature.scheduleRules = _rules.value.values.toSet()
         hideBottomSheet()
-        FeaturesProvider.startOrStopFeature(feature)
+        RuleOwners.onChanged(ownerId)
     }
 
     /**
@@ -104,6 +122,6 @@ class ScheduleViewModel @Inject constructor(
         _rules.value = _rules.value.filterKeys { it != ruleId }
         scheduleFeature.scheduleRules = _rules.value.values.toSet()
         hideBottomSheet()
-        FeaturesProvider.startOrStopFeature(feature)
+        RuleOwners.onChanged(ownerId)
     }
 }

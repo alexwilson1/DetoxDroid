@@ -4,13 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.flx_apps.digitaldetox.features.DisableAppsFeature
 import com.flx_apps.digitaldetox.features.DisableAppsMode
+import com.flx_apps.digitaldetox.system_integration.AppSuspender
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidDeviceAdminReceiver
 import com.flx_apps.digitaldetox.ui.screens.feature.FeatureViewModelFactory
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import timber.log.Timber
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
@@ -25,20 +25,6 @@ class DisableAppsFeatureSettingsViewModel @Inject constructor(application: Appli
     val operationMode = _operationMode.asStateFlow()
 
     /**
-     * The allowed daily screen time in minutes.
-     * @see [DisableAppsFeature.allowedDailyScreenTime]
-     */
-    private val _allowedDailyScreenTime =
-        MutableStateFlow(TimeUnit.MILLISECONDS.toMinutes(DisableAppsFeature.allowedDailyScreenTime))
-    val allowedDailyTime = _allowedDailyScreenTime.asStateFlow()
-
-    /**
-     * Whether the daily screen time picker dialog is visible.
-     */
-    private val _dailyScreenTimePickerDialogVisible = MutableStateFlow(false)
-    val dailyScreenTimePickerDialogVisible = _dailyScreenTimePickerDialogVisible.asStateFlow()
-
-    /**
      * Changes the operation mode of the feature.
      * @param mode The new operation mode.
      * @return True if the operation mode was changed, false otherwise.
@@ -50,28 +36,18 @@ class DisableAppsFeatureSettingsViewModel @Inject constructor(application: Appli
         val app = getApplication<Application>()
         if (mode == DisableAppsMode.DEACTIVATE && !DetoxDroidDeviceAdminReceiver.isGranted(app)) {
             return false
-        } else if (DisableAppsFeature.operationMode == DisableAppsMode.DEACTIVATE && mode == DisableAppsMode.BLOCK) {
-            // we eventually need to reactivate the apps
-            DisableAppsFeature.setAppsDeactivated(app, false, forceOperation = true)
         }
+        if (mode == DisableAppsMode.SUSPEND && !AppSuspender.isAvailable) {
+            // without Shizuku the mode would look selected and quietly do nothing
+            return false
+        }
+        if (DisableAppsFeature.operationMode == DisableAppsMode.DEACTIVATE) {
+            // whatever the new mode is, nothing may stay hidden under the old one
+            DisableAppsFeature.reactivateAllApps(app)
+        }
+        AppSuspender.releaseAll()
         DisableAppsFeature.operationMode = mode
         _operationMode.value = mode
         return true
-    }
-
-    /**
-     * Sets the visibility of the daily screen time picker dialog.
-     */
-    fun setShowDailyScreenTimePickerDialog(visible: Boolean) {
-        _dailyScreenTimePickerDialogVisible.value = visible
-    }
-
-    /**
-     * Sets the allowed daily screen time.
-     * @param minutes The allowed daily screen time in minutes.
-     */
-    fun setAllowedDailyScreenTime(minutes: Long) {
-        DisableAppsFeature.allowedDailyScreenTime = TimeUnit.MINUTES.toMillis(minutes)
-        _allowedDailyScreenTime.value = minutes
     }
 }

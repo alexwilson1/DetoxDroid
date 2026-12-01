@@ -1,16 +1,17 @@
-package com.flx_apps.digitaldetox.ui.screens.home;
+package com.flx_apps.digitaldetox.ui.screens.home
 
 import android.app.Application
 import android.content.Intent
-import android.provider.Settings
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
-import com.flx_apps.digitaldetox.DetoxDroidApplication
-import com.flx_apps.digitaldetox.features.FeaturesProvider
+import com.flx_apps.digitaldetox.features.CommitmentPasswordFeature
+import com.flx_apps.digitaldetox.features.EmergencyBrakeFeature
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
+import com.flx_apps.digitaldetox.system_integration.AccessibilityServiceController
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidDeviceAdminReceiver
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidState
+import com.flx_apps.digitaldetox.util.NavigationUtil
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,26 +19,16 @@ import timber.log.Timber
 import javax.inject.Inject
 
 /**
- * The component name of the accessibility service. This is used to enable and disable the service.
- * @see HomeViewModel.activateAccessibilityService
- * @see HomeViewModel.disableAccessibilityService
- */
-val AccessibilityServiceComponent =
-    DetoxDroidApplication::class.java.`package`!!.name + "/" + DetoxDroidAccessibilityService::class.java.name
-
-/**
  * The state of the snackbar on the home screen.
  */
 enum class HomeScreenSnackbarState {
-    Hidden, ShowStartAcccessibilityServiceManually
+    Hidden, ShowStartAcccessibilityServiceManually, CommitmentPasswordLocked, BrakeRunning
 }
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val application: Application
 ) : AndroidViewModel(application) {
-    private val contentResolver = application.contentResolver
-
     /**
      * The current state of the accessibility service. This is a [StateFlow], so it can be observed
      * by other components.
@@ -57,6 +48,38 @@ class HomeViewModel @Inject constructor(
     private val _showStopWarning2 = MutableStateFlow(false)
     val showStopWarning2: StateFlow<Boolean> = _showStopWarning2
 
+    /**
+     * Offers to pause or stop DetoxDroid. A brake allows neither, so it is reported right away.
+     */
+    fun requestPauseOrStop() {
+        if (EmergencyBrakeFeature.isBraking()) {
+            setSnackbarState(HomeScreenSnackbarState.BrakeRunning)
+            return
+        }
+        setShowPauseOrStopDialog(true)
+    }
+
+    /**
+     * Starts the stop warnings, unless the commitment password would refuse the stop after them.
+     */
+    fun requestStop() {
+        setShowPauseOrStopDialog(false)
+        if (CommitmentPasswordFeature.isActivated && !CommitmentPasswordFeature.isSessionUnlocked()) {
+            setSnackbarState(HomeScreenSnackbarState.CommitmentPasswordLocked)
+            return
+        }
+        setShowStopWarning1(true)
+    }
+
+    /**
+     * Stops DetoxDroid after the last warning. The service may have gone down or a pause begun
+     * while the warnings were up, in which case toggling would start it again.
+     */
+    fun confirmStop() {
+        setShowStopWarning2(false)
+        if (detoxDroidState.value == DetoxDroidState.Active) toggleDetoxDroidIsRunning()
+    }
+
     fun setShowPauseOrStopDialog(show: Boolean) {
         _showPauseOrStopDialog.value = show
     }
@@ -70,43 +93,53 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Pauses all features for a given duration.
-     * @param durationMillis The duration to pause for.
+     * Pauses DetoxDroid for [durationMillis].
      */
     fun pauseDetoxDroid(durationMillis: Long) {
-        PauseButtonFeature.pauseDuration = durationMillis
-        // This will set the pauseUntil timestamp and show a toast.
-        PauseButtonFeature.onPause(application)
-
-        // Pause other active features.
-        FeaturesProvider.featureList.forEach { feature ->
-            if (feature.isActive() && feature != PauseButtonFeature) {
-                feature.onPause(application)
-            }
-        }
-
-        // And update the service state.
-        DetoxDroidAccessibilityService.updateState()
+        PauseButtonFeature.pauseFor(application, durationMillis)
     }
 
     /**
      * Toggles the state of the accessibility service.
+     * Returns null when blocked by the Commitment Password.
+     * @param justAgreed whether the user agreed to the accessibility disclosure a moment ago. A
+     * service DetoxDroid cannot switch on by itself then opens the accessibility settings directly,
+     * rather than asking once more in a snackbar.
      * @return the new state of the accessibility service or null if the (de-)activation failed
      * @see DetoxDroidAccessibilityService
      * @see DetoxDroidState
      */
-    fun toggleDetoxDroidIsRunning(): DetoxDroidState? {
+    fun toggleDetoxDroidIsRunning(justAgreed: Boolean = false): DetoxDroidState? {
         Timber.d("state = ${detoxDroidState.value}")
+
+        // Block stopping DetoxDroid while Commitment Password is active and locked
+        if (detoxDroidState.value == DetoxDroidState.Active
+            && CommitmentPasswordFeature.isActivated
+            && !CommitmentPasswordFeature.isSessionUnlocked()
+        ) {
+            setSnackbarState(HomeScreenSnackbarState.CommitmentPasswordLocked)
+            return null
+        }
+
+        // stopping DetoxDroid would end a brake on the spot
+        if (detoxDroidState.value != DetoxDroidState.Inactive && EmergencyBrakeFeature.isBraking()) {
+            setSnackbarState(HomeScreenSnackbarState.BrakeRunning)
+            return null
+        }
+
         val shouldBeRunning = detoxDroidState.value != DetoxDroidState.Active
-        kotlin.runCatching { // if we don't have the permission to write secure settings, an exception will be thrown
-            if (shouldBeRunning && activateAccessibilityService()) {
+        kotlin.runCatching {
+            if (shouldBeRunning && AccessibilityServiceController.activate(application)) {
                 return DetoxDroidState.Active
-            } else if (!shouldBeRunning && disableAccessibilityService()) {
+            } else if (!shouldBeRunning && AccessibilityServiceController.deactivate(application)) {
                 return DetoxDroidState.Inactive
             }
         }
 
-        // (de-)activation of accessibility service failed, so we need to show a snackbar to ask the user to do it manually
+        if (shouldBeRunning && justAgreed) {
+            NavigationUtil.openAccessibilitySettings(application)
+            return null
+        }
         setSnackbarState(HomeScreenSnackbarState.ShowStartAcccessibilityServiceManually)
         return null
     }
@@ -116,62 +149,25 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Activates the accessibility service. This is done by adding the service to the list of
-     * enabled accessibility services and starting the service. The service is then triggered
-     * manually once to make sure it is running.
-     * @see DetoxDroidAccessibilityService
-     */
-    private fun activateAccessibilityService(): Boolean {
-        val accessibilityServices = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        Settings.Secure.putString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            "$accessibilityServices:$AccessibilityServiceComponent".trim(':')
-        )
-        Settings.Secure.putString(
-            contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, "1"
-        )
-        return application.startService(
-            Intent(
-                application, DetoxDroidAccessibilityService::class.java
-            )
-        ) != null
-    }
-
-    /**
-     * Disables the accessibility service.
-     * @see DetoxDroidAccessibilityService
-     */
-    private fun disableAccessibilityService(): Boolean {
-        val accessibilityServices = Settings.Secure.getString(
-            contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        Settings.Secure.putString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            accessibilityServices.replace(AccessibilityServiceComponent, "").trim(':')
-        )
-        return application.stopService(
-            Intent(
-                application, DetoxDroidAccessibilityService::class.java
-            )
-        )
-    }
-
-    /**
      * Stops DetoxDroid and all running features, revokes the device admin permission and uninstalls.
+     * Blocked whenever Commitment Password is active.
      */
-    fun uninstallDetoxDroid() {
-        // call onDestroy() manually to run all cleanup tasks (e.g. stop all features) in a blocking way
-        // (as application.stopService() is asynchronous)
+    fun uninstallDetoxDroid(): Boolean {
+        if (CommitmentPasswordFeature.isActivated) {
+            setSnackbarState(HomeScreenSnackbarState.CommitmentPasswordLocked)
+            return false
+        }
+        if (EmergencyBrakeFeature.isBraking()) {
+            setSnackbarState(HomeScreenSnackbarState.BrakeRunning)
+            return false
+        }
         DetoxDroidAccessibilityService.instance?.onDestroy()
-        kotlin.runCatching { disableAccessibilityService() } // run this anyway
+        kotlin.runCatching { AccessibilityServiceController.deactivate(application) }
         kotlin.runCatching { DetoxDroidDeviceAdminReceiver.revokePermission(application) }
         val intent = Intent(Intent.ACTION_DELETE)
         intent.data = "package:${application.packageName}".toUri()
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         application.startActivity(intent)
+        return true
     }
 }

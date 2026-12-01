@@ -3,6 +3,8 @@ package com.flx_apps.digitaldetox.system_integration
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.flx_apps.digitaldetox.bypass.BypassEnd
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.bypass.ColorTimeTracker
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.features.FeaturesProvider
@@ -21,6 +23,7 @@ class ScreenTurnedOffReceiver : BroadcastReceiver() {
         // Forgetting the package turns that first event back into an app switch.
         DetoxDroidAccessibilityService.instance?.forgetForegroundPackage()
         // nothing is in front of a screen that is off, so the groups' budgets stop counting
+        ColorAllowance.end(BypassEnd.SCREEN_OFF)
         Rules.onNothingInFront()
         UsageStatsTracker.onScreenTurnedOff()
         BypassLog.onForeground(null)

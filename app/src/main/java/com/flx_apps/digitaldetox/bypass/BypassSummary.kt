@@ -45,7 +45,7 @@ data class BypassSummary(
             events: List<BypassEvent>, now: Long, zone: ZoneId = ZoneId.systemDefault(),
             ignoreApp: (String) -> Boolean = { false }
         ): BypassSummary {
-            val known = events.filter { typeOf(it) != null }
+            val known = events.filter { typeOf(it)?.isBypass == true }
             val counted = known.filter { !typeOf(it)!!.isGroupChange }
             val pauses = known.filter {
                 typeOf(it)!!.isPause && it.endedAt != null && it.plannedEndAt != null

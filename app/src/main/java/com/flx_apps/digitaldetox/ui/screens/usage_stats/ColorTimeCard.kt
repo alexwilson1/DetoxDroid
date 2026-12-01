@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,7 +22,7 @@ private const val MIN_REASON_MS = 1_000L
 
 /** Why the apps that a group turns gray were gray or in color, altogether and app by app. */
 @Composable
-fun ColorTimeCard(times: List<ColorTime>, appLabels: Map<String, String>) {
+fun ColorTimeCard(times: List<ColorTime>, asks: Int, appLabels: Map<String, String>) {
     StatsCard {
         Text(stringResource(R.string.colorTime_title), style = MaterialTheme.typography.titleSmall)
         val total = times.sumOf { it.timeMs }
@@ -35,6 +36,7 @@ fun ColorTimeCard(times: List<ColorTime>, appLabels: Map<String, String>) {
             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
         )
         Secondary(stringResource(R.string.colorTime_total, duration(total)))
+        if (asks > 0) Secondary(pluralStringResource(R.plurals.colorTime_asks, asks, asks))
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
         byReason(times).forEach { (reason, ms) ->
@@ -67,6 +69,7 @@ private fun byReason(times: List<ColorTime>): List<Pair<ColorReason, Long>> = ti
 private val ColorReason.labelRes: Int
     get() = when (this) {
         ColorReason.GRAY -> R.string.colorTime_gray
+        ColorReason.ASKED -> R.string.colorTime_asked
         ColorReason.PAUSED -> R.string.colorTime_paused
         ColorReason.ALLOWANCE -> R.string.colorTime_allowance
         ColorReason.OUT_OF_SCHEDULE -> R.string.colorTime_outOfSchedule
@@ -81,6 +84,7 @@ private val ColorReason.labelRes: Int
 private val ColorReason.shortLabelRes: Int
     get() = when (this) {
         ColorReason.GRAY -> R.string.colorTime_gray_short
+        ColorReason.ASKED -> R.string.colorTime_asked_short
         ColorReason.PAUSED -> R.string.colorTime_paused_short
         ColorReason.ALLOWANCE -> R.string.colorTime_allowance_short
         ColorReason.OUT_OF_SCHEDULE -> R.string.colorTime_outOfSchedule_short

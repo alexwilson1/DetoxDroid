@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Intent
 import android.content.pm.PackageManager
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.data.BypassEventDao
 import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.R
@@ -232,10 +234,11 @@ class UsageStatsViewModel @Inject constructor(
             PackageManager.MATCH_DEFAULT_ONLY
         )?.activityInfo?.packageName
         val ignored = setOfNotNull(context.packageName, launcher)
+        val events = bypassEventDao.getStartedBetween(
+            start.startOfDayMillis(zone), end.plusDays(1).startOfDayMillis(zone)
+        )
         val summary = BypassSummary.of(
-            bypassEventDao.getStartedBetween(
-                start.startOfDayMillis(zone), end.plusDays(1).startOfDayMillis(zone)
-            ),
+            events,
             now = System.currentTimeMillis(), zone = zone,
             ignoreApp = { it in ignored || exclusions.excludes(it) }
         )
@@ -244,7 +247,9 @@ class UsageStatsViewModel @Inject constructor(
         val apps = colorTimes.map { it.packageName } + summary.appTimes.map { it.first } + summary.events.mapNotNull { it.subject }
             .filterNot { RuleGroups.isGroupId(it) }
         val labels = apps.distinct().associateWith { context.appLabel(it) }
-        _uiState.update { it.copy(bypasses = summary, bypassAppLabels = labels, colorTimes = colorTimes) }
+        _uiState.update { it.copy(bypasses = summary, bypassAppLabels = labels, colorTimes = colorTimes,
+                colorAsks = events.count { e -> BypassSummary.typeOf(e) == BypassType.COLOR_ASKED }
+            ) }
     }
 
     private suspend fun loadToday(today: LocalDate) {
@@ -299,7 +304,8 @@ class UsageStatsViewModel @Inject constructor(
             breakCount = todayRows.sumOf { it.breakCount },
             blockCount = todayRows.sumOf { it.blockCount },
             grayscaleTimeMs = GrayscaleAppsFeature.currentGrayscaleTimeMs(),
-            colorScreenTimeRemainingMs = TodaySummary.budgets().mapNotNull { it.colorLeftMs }.minOrNull()
+            colorScreenTimeRemainingMs = RuleGroups.enabled().filter { it.grays && it.colorAllowanceMs > 0L }
+                .minOfOrNull { ColorAllowance.leftMs(it) }
         )
 
         _uiState.update {

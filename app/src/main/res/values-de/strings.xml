@@ -442,9 +442,9 @@
     <string name="ruleGroups_templates_when">Zu bestimmten Zeiten</string>
     <string name="ruleGroups_templates_phone">Das ganze Handy</string>
     <string name="ruleGroups_template_feeds">Social Feeds</string>
-    <string name="ruleGroups_template_feeds_description">Instagram, Reddit, X, TikTok, News-Apps und Co. bekommen 30 Minuten am Tag, werden dann grau und schließlich gesperrt. Scrollen bekommt Pausen.</string>
+    <string name="ruleGroups_template_feeds_description">Instagram, Reddit, X, TikTok, News-Apps und Co. bekommen 30 Minuten am Tag in Grau und werden dann gesperrt. Scrollen bekommt Pausen.</string>
     <string name="ruleGroups_template_videosAndGames">Videos und Spiele</string>
-    <string name="ruleGroups_template_videosAndGames_description">Netflix, YouTube, Twitch und jedes Spiel bekommen eine Stunde am Tag, die letzten 15 Minuten in Grau, danach gesperrt.</string>
+    <string name="ruleGroups_template_videosAndGames_description">Netflix, YouTube, Twitch und jedes Spiel bekommen eine Stunde am Tag in Grau und werden dann gesperrt.</string>
     <string name="ruleGroups_template_shopping">Shopping</string>
     <string name="ruleGroups_template_shopping_description">Jeder Shop wartet 10 Sekunden, bevor er aufgeht, und bekommt 30 Minuten am Tag.</string>
     <string name="ruleGroups_template_gamblingAndPorn">Glücksspiel und Pornos</string>
@@ -902,7 +902,7 @@
     <string name="onboarding_preset_gentle_description">Unterbricht endloses Scrollen in den ausgewählten Apps mit einem Pausenbildschirm.</string>
     <string name="onboarding_preset_balanced">Ausgewogen</string>
     <string name="onboarding_preset_balanced_badge">Empfohlen</string>
-    <string name="onboarding_preset_balanced_description">Sanft, plus Graustufen für die ausgewählten Apps, sobald das Tagesbudget aufgebraucht ist. Ohne Farbe ziehen sie deutlich weniger.</string>
+    <string name="onboarding_preset_balanced_description">Sanft, plus Graustufen für die ausgewählten Apps, mit deinem Tagesbudget als Farbe auf Wunsch. Ohne Farbe ziehen sie deutlich weniger.</string>
     <string name="onboarding_preset_strict">Streng</string>
     <string name="onboarding_preset_strict_description">Ausgewogen, plus harte Sperre, sobald das Tagesbudget aufgebraucht ist. Die Graustufen warnen dich kurz vorher.</string>
     <string name="onboarding_preset_budget">Tagesbudget</string>
@@ -1175,5 +1175,30 @@
     <string name="bypass_loosened_apps">weniger Apps</string>
     <string name="bypass_loosened_websites">weniger Websites</string>
     <string name="bypass_loosened_schedule">kürzerer Zeitplan</string>
+    <!-- endregion -->
+
+    <!-- region Color allowance -->
+    <string name="colorAllowance_ask">Farbe nutzen · noch %s</string>
+    <string name="colorAllowance_on">In Farbe, weil du darum gebeten hast</string>
+    <string name="colorAllowance_title">Farbe in %s?</string>
+    <string name="colorAllowance_message">Du hast heute noch %s Farbe. Sie endet, wenn du die App verlässt.</string>
+    <string name="colorAllowance_wait">Willst du sie immer noch? Du hast heute noch %s.</string>
+    <string name="colorAllowance_stayGray">Grau bleiben</string>
+    <string name="colorAllowance_use">%s Farbe nutzen</string>
+    <string name="colorAllowance_none">Für heute ist keine Farbe mehr übrig.</string>
+    <string name="colorAllowance_notGray">Öffne zuerst eine graue App.</string>
+    <string name="colorAllowance_notNow">Gerade nicht möglich.</string>
+    <string name="colorAllowance_tile">Farbe nutzen</string>
+    <string name="colorAllowance_tile_description">Bitte um Farbe aus deinem Kontingent, während eine graue App offen ist.</string>
+    <string name="colorAllowance_tile_alreadyAdded">Die Kachel ist schon da.</string>
+    <string name="ruleGroups_step_gray_allowance">Farbe auf Wunsch, pro Tag</string>
+    <string name="ruleGroups_step_gray_allowance_none">Keine</string>
+    <string name="ruleGroups_step_gray_allowance_on">Immer, noch %1$s von %2$s Farbe auf Wunsch</string>
+    <string name="colorTime_asked">Farbe: du hast darum gebeten</string>
+    <string name="colorTime_asked_short">auf Wunsch</string>
+    <plurals name="colorTime_asks">
+        <item quantity="one">%d Mal um Farbe gebeten</item>
+        <item quantity="other">%d Mal um Farbe gebeten</item>
+    </plurals>
     <!-- endregion -->
 </resources>

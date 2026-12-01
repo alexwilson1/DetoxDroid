@@ -17,6 +17,9 @@ enum class BypassType {
     /** "I'll finish this one" on a scroll break. */
     SCROLL_GRACE,
 
+    /** Color asked for, which is allowed: no way past the rules, but worth a record. */
+    COLOR_ASKED,
+
     /** DetoxDroid switched off. */
     STOP,
 
@@ -34,6 +37,8 @@ enum class BypassType {
 
     val isPause: Boolean get() = this == PAUSE_HOME || this == PAUSE_QUICK
 
+    val isBypass: Boolean get() = this != COLOR_ASKED
+
     /** Whether DetoxDroid was off, so that only the system knows the apps in front. */
     val isOff: Boolean get() = this == STOP || this == FORCE_STOP
 
@@ -42,7 +47,7 @@ enum class BypassType {
         get() = this == GROUP_OFF || this == GROUP_LOOSENED || this == GROUP_DELETED
 
     /** Whether it lets one app through, so that only the time in that app counts. */
-    val isForOneApp: Boolean get() = this == WAIT_OPENED || this == SCROLL_GRACE
+    val isForOneApp: Boolean get() = this == WAIT_OPENED || this == SCROLL_GRACE || this == COLOR_ASKED
 
     /** Whether it goes on across restarts of DetoxDroid. */
     val survivesRestart: Boolean get() = isOff || isGroupChange

@@ -3,6 +3,7 @@ package com.flx_apps.digitaldetox.rules
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.feature_types.Feature
 import com.flx_apps.digitaldetox.feature_types.NeedsPermissionsFeature
@@ -119,6 +120,7 @@ object Rules {
 
     /** Nothing is in front: the screen went off, DetoxDroid paused or stopped. */
     fun onNothingInFront() {
+        ColorAllowance.end(BypassEnd.SUPERSEDED)
         current = null
         GroupBudgets.stopAll()
     }
@@ -158,6 +160,7 @@ object Rules {
     fun grayDecision(subject: String): GrayDecision {
         val graying = coverage(subject).map { it.group }.filter { it.grays }
         if (graying.isEmpty()) return GrayDecision.NotCovered
+        if (ColorAllowance.isOnFor(subject, graying)) return GrayDecision.Color(null)
         if (graying.any { GroupBudgets.isGrayReached(it) }) return GrayDecision.Gray
         val grayInMs = graying
             .filter { it.hasBudget && !it.graysFromStart }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.R
@@ -210,6 +211,7 @@ object EmergencyBrakeFeature : Feature(), LockableFeature {
             refresh(context)
             return true
         }
+        ColorAllowance.end(BypassEnd.BRAKE)
         val activeBefore = FeaturesProvider.activeFeatures
         brakeUntil = until
         pulledAt = now

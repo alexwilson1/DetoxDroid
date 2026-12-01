@@ -87,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.feature_types.Feature
 import com.flx_apps.digitaldetox.feature_types.FeatureScheduleRule
@@ -305,7 +306,7 @@ fun RuleGroupScreen(
                             }
                         },
                         onWait = viewModel::setWaitMs,
-                        onGrayAfter = viewModel::setGrayAfterMs,
+                        onColorAllowance = viewModel::setColorAllowanceMs,
                         onScrollBreakAfter = viewModel::setScrollBreakAfterMs,
                         onOpenFeature = { feature ->
                             navViewModel.openRoute(NavigationRoutes.ManageFeature(feature.id))
@@ -798,6 +799,9 @@ private fun BudgetShapeBar(group: RuleGroup, usedMs: Long) {
     }
 }
 
+/** What the color allowance can be set to, see [ColorAllowance]. */
+private val ColorChoicesMinutes = listOf(0, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120)
+
 /**
  * The steps, in the order they take hold and only ever stricter: a row per step with its switch
  * and its value, and at the bottom the way to the screens that say how the steps work on this
@@ -808,7 +812,7 @@ private fun StepsCard(
     group: RuleGroup,
     onToggle: (Step, Boolean) -> Unit,
     onWait: (Long) -> Unit,
-    onGrayAfter: (Long) -> Unit,
+    onColorAllowance: (Long) -> Unit,
     onScrollBreakAfter: (Long) -> Unit,
     picking: Step?,
     onPickingChange: (Step?) -> Unit,
@@ -829,10 +833,10 @@ private fun StepsCard(
             val available = step != Step.LOCK && step != Step.WAIT ||
                     group.canHoldBackApps || group.reachesWebsites
             val on = group.hasStep(step) && available
-            // the lock has no value of its own, and gray only has one inside a budget
+            // the lock has no value of its own
             val hasValue = on && when (step) {
                 Step.WAIT, Step.SCROLL_BREAK -> true
-                Step.GRAY -> group.hasBudget
+                Step.GRAY -> true
                 Step.LOCK -> false
             }
             StepRow(
@@ -868,21 +872,16 @@ private fun StepsCard(
         )
 
         Step.GRAY -> {
-            val budgetMinutes = (group.budgetMs / 60_000L).toInt()
-            // on a grid of five minutes, plus the budget itself where that is off the grid
-            val choices = ((0..budgetMinutes step 5) + budgetMinutes).distinct()
-            val current = (group.grayAfterMs / 60_000L).toInt()
+            val current = (group.colorAllowanceMs / 60_000L).toInt()
             NumberPickerDialog(
-                titleText = stringResource(id = R.string.ruleGroups_step_gray_from),
-                // a threshold off the grid (a migrated budget can be any minute) starts out on
-                // the nearest choice
-                initialValue = choices.minBy { abs(it - current) },
-                range = choices,
+                titleText = stringResource(id = R.string.ruleGroups_step_gray_allowance),
+                initialValue = current,
+                range = (ColorChoicesMinutes + current).distinct().sorted(),
                 label = {
-                    if (it == 0) context.getString(R.string.ruleGroups_step_gray_fromStart)
-                    else context.getString(R.string.ruleGroups_step_gray_fromMinutes, it)
+                    if (it == 0) context.getString(R.string.ruleGroups_step_gray_allowance_none)
+                    else context.getString(R.string.duration_minutes, it)
                 },
-                onValueSelected = { onGrayAfter(it * 60_000L) },
+                onValueSelected = { onColorAllowance(it * 60_000L) },
                 onDismissRequest = { onPickingChange(null) }
             )
         }
@@ -913,8 +912,12 @@ private fun stepSubtitle(group: RuleGroup, step: Step, available: Boolean): Stri
 
         Step.GRAY -> when {
             !group.grays -> stringResource(id = R.string.ruleGroups_step_gray_off)
-            !group.hasBudget || group.graysFromStart -> stringResource(id = R.string.ruleGroups_step_gray_always)
-            else -> stringResource(id = R.string.ruleGroups_step_gray_on, GroupTexts.minutes(context, group.grayAfterMs))
+            group.colorAllowanceMs <= 0L -> stringResource(id = R.string.ruleGroups_step_gray_always)
+            else -> stringResource(
+                id = R.string.ruleGroups_step_gray_allowance_on,
+                ColorAllowance.leftText(context, ColorAllowance.leftMs(group)),
+                GroupTexts.minutes(context, group.colorAllowanceMs)
+            )
         }
 
         Step.SCROLL_BREAK -> if (group.breaksScrolling) {

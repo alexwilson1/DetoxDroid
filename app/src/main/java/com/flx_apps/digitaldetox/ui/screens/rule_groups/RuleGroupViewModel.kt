@@ -81,7 +81,7 @@ class RuleGroupViewModel @Inject constructor(
 
     fun setWaitMs(ms: Long) = edit { waitBeforeOpeningMs = ms }
 
-    fun setGrayAfterMs(ms: Long) = edit { grayAfterMs = ms }
+    fun setColorAllowanceMs(ms: Long) = edit { colorAllowanceMs = ms }
 
     fun setScrollBreakAfterMs(ms: Long) = edit { scrollBreakAfterMs = ms }
 

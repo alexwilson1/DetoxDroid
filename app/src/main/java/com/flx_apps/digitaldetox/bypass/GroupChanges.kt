@@ -23,6 +23,7 @@ data class GroupSnapshot(
     val period: BudgetPeriod,
     val waitMs: Long,
     val grayAfterMs: Long,
+    val colorAllowanceMs: Long,
     val scrollBreakAfterMs: Long,
     val locks: Boolean,
     val appListType: AppExceptionListType,
@@ -45,7 +46,8 @@ data class GroupSnapshot(
         return buildSet {
             if (locks && !after.locks) add(Loosening.LOCK)
             else if (isLater(lockAtMs, after.lockAtMs)) add(Loosening.BUDGET)
-            if (isLater(grayAtMs, after.grayAtMs)) add(Loosening.GRAY)
+            val moreColor = grayAtMs != null && after.colorAllowanceMs > colorAllowanceMs
+            if (isLater(grayAtMs, after.grayAtMs) || moreColor) add(Loosening.GRAY)
             val countsBudget = hasBudget && (locks || (grayAtMs ?: 0L) > 0L)
             if (moreOften && countsBudget && after.hasBudget) add(Loosening.BUDGET)
             if (after.waitMs < waitMs) add(Loosening.WAIT)
@@ -97,7 +99,8 @@ data class GroupSnapshot(
     companion object {
         fun of(group: RuleGroup) = GroupSnapshot(
             group.id, group.name, group.isEnabled, group.budgetMs, group.budgetPeriod,
-            group.waitBeforeOpeningMs, group.grayAfterMs, group.scrollBreakAfterMs, group.locks,
+            group.waitBeforeOpeningMs, group.grayAfterMs, group.colorAllowanceMs,
+            group.scrollBreakAfterMs, group.locks,
             group.appExceptionListType, group.websiteListType, group.appExceptions.toSet(),
             group.scheduleRules.toSet()
         )

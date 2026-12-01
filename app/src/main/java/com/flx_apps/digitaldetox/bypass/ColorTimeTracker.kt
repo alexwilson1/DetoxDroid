@@ -3,10 +3,11 @@ package com.flx_apps.digitaldetox.bypass
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.BuildConfig
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
-import com.flx_apps.digitaldetox.rules.GroupBudgets
+import com.flx_apps.digitaldetox.rules.GroupId
 import com.flx_apps.digitaldetox.rules.RuleGroup
 import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.rules.Rules
@@ -21,10 +22,13 @@ import timber.log.Timber
 enum class ColorReason {
     GRAY,
 
+    /** The user asked for color, see [ColorAllowance]. */
+    ASKED,
+
     /** Paused, and it would have been gray otherwise. */
     PAUSED,
 
-    /** The group lets it be in color until some of the budget is used. */
+    /** In color by itself until some of the budget was used, up to version 1.3. */
     ALLOWANCE,
 
     /** No group that turns it gray is inside its schedule. */
@@ -51,6 +55,7 @@ enum class ColorReason {
          * @param covering the groups that turn the app gray, whether they count right now or not
          * @param isGrayDue whether one that counts right now says gray at this point
          * @param isLeftAlone whether the app's window was skipped for not filling the screen
+         * @param isAsked whether the user asked for color
          * @return null for an app that no group turns gray
          */
         fun of(
@@ -59,10 +64,12 @@ enum class ColorReason {
             hasFilter: Boolean,
             isGrayDue: Boolean,
             isLeftAlone: Boolean,
+            isAsked: Boolean,
             covering: List<RuleGroup>,
             now: LocalDateTime = LocalDateTime.now()
         ): ColorReason? = when {
             covering.isEmpty() -> null
+            isAsked -> ASKED
             isGray -> GRAY
             isGrayDue -> when {
                 isPaused -> PAUSED
@@ -101,6 +108,9 @@ object ColorTimeTracker {
     private var reason: ColorReason? = null
     private var since = 0L
 
+    /** The groups that turn it gray right now. */
+    private var graying: List<GroupId> = emptyList()
+
     /** [app] is in front, showing [page] if it is a browser; null when nothing is. */
     fun onForeground(app: String?, page: WebPage? = null) {
         settle()
@@ -132,7 +142,10 @@ object ColorTimeTracker {
         since = now
         val app = counted ?: return
         val reason = reason ?: return
-        if (stretch in 1..MAX_STRETCH_MS) BypassLog.onColorTime(app, reason, stretch)
+        if (stretch !in 1..MAX_STRETCH_MS) return
+        BypassLog.onColorTime(app, reason, stretch)
+        // a pause would otherwise be color without end
+        if (reason == ColorReason.PAUSED) ColorAllowance.charge(graying, stretch)
     }
 
     private fun reasonFor(app: String, page: WebPage?): ColorReason? {
@@ -140,13 +153,15 @@ object ColorTimeTracker {
             group.grays && group.appliesTo(page?.let { Websites.foregroundEntry(group, it) } ?: app)
         }
         // worked out afresh: while paused, Rules keeps no app in front
-        val due = Rules.resolve(app, page).groups().filter { it.grays }
-            .any { GroupBudgets.isGrayReached(it) }
+        val foreground = Rules.resolve(app, page)
+        val due = foreground.groups().filter { it.grays }
+        graying = due.map { it.id }
         return ColorReason.of(
             isGray = GrayscaleAppsFeature.isScreenGray(),
             isPaused = PauseButtonFeature.isFeaturePaused(GrayscaleAppsFeature),
             hasFilter = GrayscaleAppsFeature.hasEffects(),
-            isGrayDue = due,
+            isGrayDue = due.isNotEmpty(),
+            isAsked = due.isNotEmpty() && ColorAllowance.isOnFor(foreground.subject, due),
             isLeftAlone = GrayscaleAppsFeature.skippedForNotFullScreen,
             covering = covering
         )

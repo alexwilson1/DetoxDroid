@@ -1147,6 +1147,14 @@
     <string name="widget_trends_row_restricted">Eingeschränkte Zeit heute</string>
     <string name="widget_trends_row_all">Bildschirmzeit, alle Apps</string>
     <string name="widget_trends_row_days">Letzte 2 Wochen</string>
+    <plurals name="widget_trends_row_days_count">
+        <item quantity="one">Letzter %d Tag</item>
+        <item quantity="other">Letzte %d Tage</item>
+    </plurals>
+    <plurals name="widget_trends_days_start_count">
+        <item quantity="one">Vor %d Tag</item>
+        <item quantity="other">Vor %d Tagen</item>
+    </plurals>
     <string name="widget_trends_row_today">Heute pro Std.</string>
     <string name="widget_trends_in">in %1$s</string>
     <string name="widget_trends_in_more">in %1$s\u00A0+%2$d</string>

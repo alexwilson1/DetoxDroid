@@ -62,7 +62,10 @@ internal class TrendsWidgetViews(
             else -> context.getString(R.string.widget_trends_in_more, names, named.size - MAX_NAMES)
         }
     }
-    private val days = bars(summary.dayMs, AppPart::dayMs, emphasizeLast = true)
+    /** The days from before anything was known are left out, rather than shown as empty. */
+    private val firstDay = summary.dayMs.size - summary.shownDays
+    private val shownDayMs = summary.dayMs.drop(firstDay)
+    private val days = bars(shownDayMs, AppPart::dayMs, emphasizeLast = true, offset = firstDay)
     private val combined = combinedBars(split = true)
 
     /** Without a legend colors say nothing. */
@@ -107,6 +110,12 @@ internal class TrendsWidgetViews(
         )
         setLegend(labeled, withTimes = false)
         show(R.id.widget_trends_labels, labeled)
+        val before = summary.shownDays - 1
+        setTextViewText(
+            R.id.widget_trends_row_days,
+            if (before == 2 * TrendsSummary.WEEK) context.getString(R.string.widget_trends_row_days)
+            else context.resources.getQuantityString(R.plurals.widget_trends_row_days_count, before, before)
+        )
         setAxis(R.id.widget_trends_axis_days, summary.dayMs)
         setAxis(R.id.widget_trends_axis_hours, summary.todayHourMs, atEnd = true)
         setChart(R.id.widget_trends_combined, if (labeled) combined else combinedPlain)
@@ -160,6 +169,17 @@ internal class TrendsWidgetViews(
             show(R.id.widget_trends_days_group, showDays)
             if (showDays) {
                 setAxis(R.id.widget_trends_axis_days, summary.dayMs)
+                val before = summary.shownDays - 1
+                setTextViewText(
+                    R.id.widget_trends_days_start,
+                    if (before == 2 * TrendsSummary.WEEK) {
+                        context.getString(R.string.widget_trends_days_start)
+                    } else {
+                        context.resources.getQuantityString(
+                            R.plurals.widget_trends_days_start_count, before, before
+                        )
+                    }
+                )
                 setChart(R.id.widget_trends_days, days)
                 setContentDescription(
                     R.id.widget_trends_days,
@@ -263,7 +283,8 @@ internal class TrendsWidgetViews(
 
     /** A bar per value, except for the unknown ones. */
     private fun bars(
-        values: List<Long?>, partsOf: (AppPart) -> List<Long>?, emphasizeLast: Boolean
+        values: List<Long?>, partsOf: (AppPart) -> List<Long>?, emphasizeLast: Boolean,
+        offset: Int = 0
     ): Chart {
         val chart = Chart(WIDTH_PX, hasApps)
         val max = TrendsSummary.axisMax(values).toFloat()
@@ -272,7 +293,7 @@ internal class TrendsWidgetViews(
             if (value == null) return@forEachIndexed
             chart.bar(
                 index * slot + slot * 0.12f, (index + 1) * slot - slot * 0.12f, value, max,
-                sharesAt(index, partsOf),
+                sharesAt(offset + index, partsOf),
                 plainAlpha = if (emphasizeLast && index != values.lastIndex) 130 else 255
             )
         }
@@ -290,13 +311,13 @@ internal class TrendsWidgetViews(
         val chart = Chart(ROW_WIDTH_PX, split && hasApps)
         val max = TrendsSummary.axisMax(summary.dayMs).toFloat()
         val todayLeft = ROW_WIDTH_PX * (1 - TODAY_SHARE)
-        val before = summary.dayMs.dropLast(1)
+        val before = shownDayMs.dropLast(1)
         val slot = todayLeft / before.size
         before.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
             chart.bar(
                 index * slot + slot * 0.14f, (index + 1) * slot - slot * 0.14f, value, max,
-                sharesAt(index, AppPart::dayMs), plainAlpha = 130
+                sharesAt(firstDay + index, AppPart::dayMs), plainAlpha = 130
             )
         }
 

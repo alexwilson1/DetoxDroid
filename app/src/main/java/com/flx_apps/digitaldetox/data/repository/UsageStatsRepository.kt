@@ -60,6 +60,9 @@ class UsageStatsRepository @Inject constructor(
     }
 
     private val lastSnapshotDay by lazy { LastSnapshotDay() }
+
+    /** The day [keepPastDays] last had something to go by. */
+    private var pastDaysKeptOn: LocalDate? = null
     private var counterBaselineDate: LocalDate? = null
     private val scrollCounterBaselines = mutableMapOf<String, Int>()
     private val scrollDistanceBaselines = mutableMapOf<String, Int>()
@@ -153,6 +156,7 @@ class UsageStatsRepository @Inject constructor(
 
         snapshotGrayscaleToday()
         finishDayBefore(today)
+        keepPastDays(today)
     }.also { snapshotSelfMeasuredToday() }.also { snapshotWebsitesToday() }
 
     /**
@@ -190,6 +194,49 @@ class UsageStatsRepository @Inject constructor(
             )
         }
         dao.upsertAll(rows)
+    }
+
+    /**
+     * Writes down the past days that DetoxDroid has no record of and the system still has, from
+     * before it was installed or while it did not run: the system drops them after about ten days.
+     */
+    suspend fun keepPastDays() = snapshotMutex.withLock { keepPastDays(LocalDate.now()) }
+
+    private suspend fun keepPastDays(today: LocalDate) {
+        if (pastDaysKeptOn == today) return
+        val first = today.minusDays(UsageStatsProvider.PAST_DAYS.toLong())
+        val known = dao.getRange(first, today.minusDays(1)).groupBy { it.date }
+        // a row with counters only says nothing about the day's screen time
+        fun isKnown(date: LocalDate) = known[date].orEmpty().any { it.totalTimeMs > 0L }
+        val missing = (1L..UsageStatsProvider.PAST_DAYS).map { today.minusDays(it) }.filterNot(::isKnown)
+        if (missing.isNotEmpty()) {
+            val days = UsageStatsProvider.queryDailyUsage(UsageStatsProvider.PAST_DAYS + 1).toMap()
+            // without usage access there is nothing at all, and it may be granted later today
+            if (days.values.all { it.isEmpty() }) return
+            val rows = missing.flatMap { date -> pastDayRows(date, days[date].orEmpty(), known[date].orEmpty()) }
+            if (rows.isNotEmpty()) dao.upsertAll(rows)
+        }
+        pastDaysKeptOn = today
+    }
+
+    /** The rows of a past day: its screen time, and the counters there already were. */
+    internal fun pastDayRows(
+        date: LocalDate, timeByApp: Map<String, Long>, existing: List<DailyAppUsage>
+    ): List<DailyAppUsage> {
+        val prior = existing.associateBy { it.packageName }
+        return timeByApp.filterValues { it > 0L }.map { (app, timeMs) ->
+            prior[app]?.copy(totalTimeMs = timeMs) ?: DailyAppUsage(
+                rowId = DailyAppUsage.createRowId(date, app),
+                date = date,
+                packageName = app,
+                totalTimeMs = timeMs,
+                sessionCount = 0,
+                launchCount = 0,
+                scrollCount = 0,
+                breakCount = 0,
+                blockCount = 0,
+            )
+        }
     }
 
     private suspend fun snapshotGrayscaleToday() {

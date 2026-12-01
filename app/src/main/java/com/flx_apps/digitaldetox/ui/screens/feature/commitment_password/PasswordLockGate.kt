@@ -188,16 +188,29 @@ private fun SettingsLockBanner(isLocked: Boolean) {
     }
 
     if (showUnlockDialog) {
-        UnlockPasswordDialog(onDismiss = { showUnlockDialog = false })
+        VerifyPassphraseDialog(
+            title = stringResource(R.string.feature_commitmentPassword_unlock),
+            description = stringResource(R.string.feature_commitmentPassword_unlock_description),
+            onVerified = {
+                CommitmentPasswordFeature.unlockSession()
+                showUnlockDialog = false
+            },
+            onDismiss = { showUnlockDialog = false }
+        )
     }
 }
 
 /**
- * Unlocks the settings for the session, or leads into the recovery for a forgotten passphrase.
- * Resetting the passphrase there switches the password off.
+ * Asks for the passphrase and calls [onVerified] once it is right, or leads into the recovery for a
+ * forgotten passphrase. Resetting the passphrase there switches the password off.
  */
 @Composable
-private fun UnlockPasswordDialog(onDismiss: () -> Unit) {
+internal fun VerifyPassphraseDialog(
+    title: String,
+    description: String,
+    onVerified: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var passphrase by remember { mutableStateOf("") }
@@ -223,8 +236,8 @@ private fun UnlockPasswordDialog(onDismiss: () -> Unit) {
         return
     }
     PassphraseDialog(
-        title = stringResource(R.string.feature_commitmentPassword_unlock),
-        description = stringResource(R.string.feature_commitmentPassword_unlock_description),
+        title = title,
+        description = description,
         confirmLabel = stringResource(R.string.feature_commitmentPassword_verify),
         passphrase = passphrase,
         onPassphraseChange = {
@@ -242,8 +255,7 @@ private fun UnlockPasswordDialog(onDismiss: () -> Unit) {
                 }
                 verifying = false
                 if (isValid) {
-                    CommitmentPasswordFeature.unlockSession()
-                    onDismiss()
+                    onVerified()
                 } else {
                     wrongPassphrase = true
                 }

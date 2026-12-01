@@ -170,12 +170,19 @@ object PauseButtonFeature : Feature(), LockableFeature {
     /**
      * Starts a pause of [duration] milliseconds from the home screen. Works whether or not the
      * pause button itself is switched on, and leaves [pauseDuration] as configured.
+     * @param passphraseVerified whether the user gave the commitment passphrase for this pause,
+     * without which there is none while the password is on
      */
-    fun pauseFor(context: Context, duration: Long) {
+    fun pauseFor(context: Context, duration: Long, passphraseVerified: Boolean = false) {
+        if (needsPassphrase() && !passphraseVerified) return
         if (!isPauseAllowed(context)) return
         beginPause(context, duration, BypassType.PAUSE_HOME)
         suspendFeatures(context, stop = false)
     }
+
+    /** Whether a pause from the home screen takes the commitment passphrase right now. */
+    fun needsPassphrase(): Boolean =
+        CommitmentPasswordFeature.isFeatureLocked(CommitmentPasswordFeature.id)
 
     /**
      * Whether a pause may start now. If a brake or the minimum time between pauses speaks against

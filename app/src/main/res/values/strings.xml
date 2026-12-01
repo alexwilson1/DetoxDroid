@@ -1134,6 +1134,8 @@
     <!-- endregion -->
 
     <!-- region Bypasses -->
+    <string name="home_pauseOrStop_passphrase_title">Passphrase to pause</string>
+    <string name="home_pauseOrStop_passphrase_description">Your commitment password is on. Enter your passphrase for this pause.</string>
     <string name="home_pauseOrStop_nudge">This would be pause %1$d today. You\'ve paused for %2$s so far.</string>
     <string name="bypass_title">Bypasses</string>
     <string name="bypass_empty">None in this period. Counting began with the update that added this.</string>

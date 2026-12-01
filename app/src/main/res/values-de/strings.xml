@@ -1081,6 +1081,8 @@
     <!-- endregion -->
 
     <!-- region Bypasses -->
+    <string name="home_pauseOrStop_passphrase_title">Passphrase zum Pausieren</string>
+    <string name="home_pauseOrStop_passphrase_description">Dein Commitment-Passwort ist an. Gib deine Passphrase für diese Pause ein.</string>
     <string name="home_pauseOrStop_nudge">Das wäre heute Pause %1$d. Bisher hast du %2$s pausiert.</string>
     <string name="bypass_title">Umgehungen</string>
     <string name="bypass_empty">Keine in diesem Zeitraum. Gezählt wird seit dem Update, das dies eingeführt hat.</string>

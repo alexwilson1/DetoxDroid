@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_trends_axis_width">22dp</dimen>
+    <dimen name="widget_trends_axis_text_height">12dp</dimen>
+    <!-- half of a number's height, see widget_trends_axis.xml -->
+    <dimen name="widget_trends_chart_margin">6dp</dimen>
+    <dimen name="widget_trends_chart_gap">3dp</dimen>
+</resources>

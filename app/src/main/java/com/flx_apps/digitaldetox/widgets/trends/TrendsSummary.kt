@@ -28,8 +28,8 @@ data class TrendsSummary(
     val hourMs: List<Long>?,
     val dayMs: List<Long?>,
     val bypasses: Int,
-    /** The time in each of the most used apps of the last 24 hours, or of today without the log. */
-    val topApps: List<Pair<String, Long>> = emptyList(),
+    /** The apps the charts tell apart, each at the place of its color, see [TrendsApps]. */
+    val apps: List<AppPart?> = emptyList(),
     /**
      * The screen time in each hour of today, midnight first; null for an hour that has not begun,
      * and no hours at all without the event log.
@@ -68,6 +68,16 @@ data class TrendsSummary(
         private fun average(days: List<Long?>): Long? =
             days.filterNotNull().takeIf { it.size >= MIN_DAYS }?.let { it.sum() / it.size }
 
+        /** Round numbers for the top of an axis, with a round number halfway up as well. */
+        private val AXIS_MINUTES =
+            listOf(10, 20, 30, 40, 60, 90, 120, 180, 240, 360, 480, 600, 720, 960, 1200, 1440)
+
+        /** What the top of an axis for [values] stands for: the next round number, in ms. */
+        fun axisMax(values: List<Long?>): Long {
+            val max = values.filterNotNull().maxOrNull() ?: 0L
+            return AXIS_MINUTES.map { it * 60_000L }.firstOrNull { it >= max } ?: max
+        }
+
         /** Spreads [sessions] (from, until) over the [HOURS] hours that end at [now]. */
         fun hourly(sessions: List<Pair<Long, Long>>, now: Long): List<Long> {
             val start = now - HOURS * HOUR_MS
@@ -101,6 +111,8 @@ data class TrendsSummary(
             } else null
 
             val sessions = events?.sessions?.map { it.startTimeMs to it.endTimeMs }
+            val sessionsByApp = events?.sessions
+                ?.groupBy({ it.packageName }) { it.startTimeMs to it.endTimeMs }
 
             val timeByApp = events?.foregroundTimeByPackage() ?: selfMeasured(exclusions)
 
@@ -115,7 +127,8 @@ data class TrendsSummary(
                 .filter { it.totalTimeMs > 0L }
                 .groupBy { it.date }
                 .mapValues { (_, rows) ->
-                    rows.filterNot { exclusions.excludes(it.packageName) }.sumOf { it.totalTimeMs }
+                    rows.filterNot { exclusions.excludes(it.packageName) }
+                        .groupingBy { it.packageName }.fold(0L) { ms, row -> ms + row.totalTimeMs }
                 }
                 .toMutableMap()
             if (readsOs) {
@@ -123,24 +136,36 @@ data class TrendsSummary(
                 UsageStatsProvider.queryDailyUsage(BACKFILL_DAYS).forEach { (date, timeByApp) ->
                     // an empty day is one the system no longer has
                     if (date !in days && timeByApp.isNotEmpty()) {
-                        days[date] = timeByApp.filterKeys { !exclusions.excludes(it) }.values.sum()
+                        days[date] = timeByApp.filterKeys { !exclusions.excludes(it) }
                     }
                 }
                 days[today] = UsageStatsProvider
                     .foregroundTimeByPackage(today.startOfDayMillis(), now)
-                    .filterKeys { !exclusions.excludes(it) }.values.sum()
+                    .filterKeys { !exclusions.excludes(it) }
             }
+            val dayApps = (0 until DAYS).map { days[first.plusDays(it.toLong())] }
+            val startOfDay = today.startOfDayMillis()
 
             return TrendsSummary(
                 hourMs = sessions?.let { hourly(it, now) },
-                todayHourMs = sessions?.let { hoursOfDay(it, today.startOfDayMillis(), now) },
-                dayMs = (0 until DAYS).map { days[first.plusDays(it.toLong())] },
+                todayHourMs = sessions?.let { hoursOfDay(it, startOfDay, now) },
+                dayMs = dayApps.map { it?.values?.sum() },
                 bypasses = BypassLog.dao(context).getStartedBetween(now - HOURS * HOUR_MS, now + 1)
                     .count { event ->
                         BypassSummary.typeOf(event).let { it != null && it.isBypass && !it.isGroupChange }
                     },
-                topApps = timeByApp.toList().filter { it.second >= MIN_APP_MS }
-                    .sortedByDescending { it.second }.take(TOP_APP_LIMIT),
+                apps = TrendsApps.assign(ranked(dayApps)).map { app ->
+                    if (app == null) return@map null
+                    val ofApp = sessionsByApp?.get(app).orEmpty()
+                    AppPart(
+                        packageName = app,
+                        dayMs = dayApps.map { it?.get(app) ?: 0L },
+                        hourMs = sessions?.let { hourly(ofApp, now) },
+                        todayHourMs = sessions?.let {
+                            hoursOfDay(ofApp, startOfDay, now).map { it ?: 0L }
+                        },
+                    )
+                },
                 restrictedOnly = exclusions.restrictedOnly,
                 restrictedApps = exclusions.restricted?.named.orEmpty()
                     .filter { context.isInstalled(it) && !exclusions.leavesOut(it) }
@@ -153,7 +178,15 @@ data class TrendsSummary(
             UsageStatsTracker.foregroundTimeRecorder.snapshot()
                 .filterKeys { !exclusions.excludes(it) }.mapValues { it.value.foregroundMs }
 
-        private const val TOP_APP_LIMIT = 3
+        /** The apps by their time over all [days], the most used first. */
+        private fun ranked(days: List<Map<String, Long>?>): List<String> {
+            val totals = mutableMapOf<String, Long>()
+            days.filterNotNull().forEach { day ->
+                day.forEach { (app, ms) -> totals.merge(app, ms, Long::plus) }
+            }
+            return totals.filterValues { it >= MIN_APP_MS }.entries
+                .sortedByDescending { it.value }.map { it.key }
+        }
 
         /** Shorter than this reads as no time at all. */
         private const val MIN_APP_MS = 60_000L

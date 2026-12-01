@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which color is which app -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/widget_trends_legend_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_trends_legend_1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_trends_dot"
+                android:tint="?attr/widgetSeries1" />
+
+            <TextView
+                android:id="@+id/widget_trends_legend_1_text"
+                style="@style/WidgetToday.Label.Legend" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_trends_legend_2"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_trends_dot"
+                android:tint="?attr/widgetSeries2" />
+
+            <TextView
+                android:id="@+id/widget_trends_legend_2_text"
+                style="@style/WidgetToday.Label.Legend" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_trends_legend_bottom"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_trends_legend_3"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_trends_dot"
+                android:tint="?attr/widgetSeries3" />
+
+            <TextView
+                android:id="@+id/widget_trends_legend_3_text"
+                style="@style/WidgetToday.Label.Legend" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_trends_legend_other"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="6dp"
+                android:layout_height="6dp"
+                android:alpha="0.51"
+                android:importantForAccessibility="no"
+                android:src="@drawable/widget_trends_dot"
+                android:tint="?attr/widgetOnSurfaceVariant" />
+
+            <TextView
+                android:id="@+id/widget_trends_legend_other_text"
+                style="@style/WidgetToday.Label.Legend" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

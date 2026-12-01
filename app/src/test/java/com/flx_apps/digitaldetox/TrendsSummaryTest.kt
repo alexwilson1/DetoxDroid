@@ -57,6 +57,18 @@ class TrendsSummaryTest {
     }
 
     @Test
+    fun anAxisEndsAtTheNextRoundNumber() {
+        fun axis(vararg minutes: Long?) =
+            TrendsSummary.axisMax(minutes.map { it?.times(60_000L) }) / 60_000L
+        assertEquals(10L, axis())
+        assertEquals(10L, axis(null, 0L))
+        assertEquals(30L, axis(5L, 21L, null))
+        assertEquals(60L, axis(60L))
+        assertEquals(180L, axis(121L))
+        assertEquals(1440L, axis(1300L))
+    }
+
+    @Test
     fun theLargestLayoutThatFitsIsPicked() {
         assertEquals(TrendsWidgetTier.Numbers, TrendsWidgetTier.pick(120f, 60f))
         // one row, up to the tallest rows launchers have

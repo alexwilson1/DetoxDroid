@@ -10,6 +10,10 @@
     <attr name="widgetOnAccentContainer" format="color" />
     <attr name="widgetOutline" format="color" />
     <attr name="widgetError" format="color" />
+    <!-- what tells apps apart in a chart; validated as a set, in either theme -->
+    <attr name="widgetSeries1" format="color" />
+    <attr name="widgetSeries2" format="color" />
+    <attr name="widgetSeries3" format="color" />
 
     <style name="WidgetTheme" />
 
@@ -22,6 +26,9 @@
         <item name="widgetOnAccentContainer">@color/widget_light_on_accent_container</item>
         <item name="widgetOutline">@color/widget_light_outline</item>
         <item name="widgetError">@color/widget_light_error</item>
+        <item name="widgetSeries1">@color/widget_light_series1</item>
+        <item name="widgetSeries2">@color/widget_light_series2</item>
+        <item name="widgetSeries3">@color/widget_light_series3</item>
     </style>
 
     <style name="WidgetTheme.Dark">
@@ -33,6 +40,9 @@
         <item name="widgetOnAccentContainer">@color/widget_dark_on_accent_container</item>
         <item name="widgetOutline">@color/widget_dark_outline</item>
         <item name="widgetError">@color/widget_dark_error</item>
+        <item name="widgetSeries1">@color/widget_dark_series1</item>
+        <item name="widgetSeries2">@color/widget_dark_series2</item>
+        <item name="widgetSeries3">@color/widget_dark_series3</item>
     </style>
 
     <!-- the launcher inflates the widget in its own configuration, so this follows the phone's
@@ -63,6 +73,36 @@
         <item name="android:maxLines">1</item>
         <item name="android:textColor">?attr/widgetOnSurfaceVariant</item>
         <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="WidgetToday.Layer">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:scaleType">fitXY</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="WidgetToday.Label.Legend">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">13dp</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">8sp</item>
+        <item name="android:autoSizeMaxTextSize">10sp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <!-- beside a chart, see widget_trends_axis.xml -->
+    <style name="WidgetToday.Label.Axis">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/widget_trends_axis_text_height</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">6sp</item>
+        <item name="android:autoSizeMaxTextSize">9sp</item>
+        <item name="android:includeFontPadding">false</item>
     </style>
 
     <!-- under a number, where a cut-off label would be worse than a smaller one -->

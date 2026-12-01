@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A chart of the trends widget, in one layer per color: a bitmap has none of its own, as only the
+     host knows the theme it is shown in. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_base"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetOnSurfaceVariant" />
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_plain"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetAccent" />
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_1"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetSeries1" />
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_2"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetSeries2" />
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_3"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetSeries3" />
+
+    <ImageView
+        android:id="@+id/widget_trends_layer_other"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetOnSurfaceVariant" />
+</FrameLayout>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The numbers beside a chart of the trends widget. Each is as high as the chart's margin at the top
+     and the bottom twice over, which puts its middle on the line it belongs to. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/widget_trends_axis_top"
+        style="@style/WidgetToday.Label.Axis"
+        android:layout_gravity="top" />
+
+    <TextView
+        android:id="@+id/widget_trends_axis_middle"
+        style="@style/WidgetToday.Label.Axis"
+        android:layout_gravity="center_vertical" />
+
+    <TextView
+        android:id="@+id/widget_trends_axis_bottom"
+        style="@style/WidgetToday.Label.Axis"
+        android:layout_gravity="bottom" />
+</FrameLayout>

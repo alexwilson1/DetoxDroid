@@ -69,6 +69,16 @@ class TrendsSummaryTest {
     }
 
     @Test
+    fun daysFromBeforeAnythingWasKnownAreNotShown() {
+        assertEquals(15, summary(List(15) { 1L }).shownDays)
+        assertEquals(11, summary(List(4) { null } + List(11) { 0L }).shownDays)
+        // a gap in between stays
+        assertEquals(12, summary(List(3) { null } + 5L + List(8) { null } + List(3) { 1L }).shownDays)
+        assertEquals(8, summary(List(14) { null } + 1L).shownDays)
+        assertEquals(8, summary(List(15) { null }).shownDays)
+    }
+
+    @Test
     fun theLargestLayoutThatFitsIsPicked() {
         assertEquals(TrendsWidgetTier.Numbers, TrendsWidgetTier.pick(120f, 60f))
         // one row, up to the tallest rows launchers have

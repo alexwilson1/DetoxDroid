@@ -124,6 +124,21 @@ class CountersOnlySnapshotTest {
     )
 
     @Test
+    fun `a past day keeps the counters it had and leaves out what was not used`() {
+        val day = today.minusDays(3)
+        val scrolled = row("com.app", scrollCount = 5, blockCount = 2).copy(
+            rowId = DailyAppUsage.createRowId(day, "com.app"), date = day
+        )
+        val rows = repository.pastDayRows(
+            day, mapOf("com.app" to 60L, "com.new" to 30L, "com.unused" to 0L), listOf(scrolled)
+        )
+        assertEquals(listOf("com.app", "com.new"), rows.map { it.packageName })
+        assertEquals(scrolled.copy(totalTimeMs = 60L), rows[0])
+        assertEquals(30L, rows[1].totalTimeMs)
+        assertEquals(DailyAppUsage.createRowId(day, "com.new"), rows[1].rowId)
+    }
+
+    @Test
     fun `writes counters and preserves the other columns of an existing row`() = runTest {
         dao.rows[row("com.app").rowId] =
             row("com.app", totalTimeMs = 123L, sessionCount = 4, launchCount = 7, scrollCount = 10)

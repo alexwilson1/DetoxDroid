@@ -83,6 +83,7 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/widget_trends_row_days"
                 style="@style/WidgetToday.Label"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"

@@ -1202,6 +1202,14 @@
     <string name="widget_trends_axis_hours" translatable="false">%dh</string>
     <string name="widget_trends_axis_minutes" translatable="false">%dm</string>
     <string name="widget_trends_row_days">Last 2 weeks</string>
+    <plurals name="widget_trends_row_days_count">
+        <item quantity="one">Last %d day</item>
+        <item quantity="other">Last %d days</item>
+    </plurals>
+    <plurals name="widget_trends_days_start_count">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
     <string name="widget_trends_row_today">Today by hour</string>
     <string name="widget_trends_in">in %1$s</string>
     <string name="widget_trends_in_more">in %1$s\u00A0+%2$d</string>

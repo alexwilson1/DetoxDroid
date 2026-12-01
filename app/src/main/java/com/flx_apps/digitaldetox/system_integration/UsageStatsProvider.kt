@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.util.startOfDayMillis
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
@@ -148,6 +149,7 @@ object UsageStatsProvider {
         }
 
         while (events.hasNextEvent()) {
+            val lastEventMs = event.timeStamp
             events.getNextEvent(event)
             when (event.eventType) {
                 // same wire values as the deprecated MOVE_TO_FOREGROUND / MOVE_TO_BACKGROUND,
@@ -174,6 +176,12 @@ object UsageStatsProvider {
                         endCurrentSession(event.timeStamp)
                     }
                 }
+
+                // the phone going off pauses nothing, and would leave the app open until the end
+                UsageEvents.Event.DEVICE_SHUTDOWN -> endCurrentSession(event.timeStamp)
+
+                // it went off without a word: all that is known is when it was last heard of
+                UsageEvents.Event.DEVICE_STARTUP -> endCurrentSession(lastEventMs)
 
                 // KEYGUARD_HIDDEN marks an actual unlock; SCREEN_INTERACTIVE would also count
                 // every notification glance / ambient-display wake-up.
@@ -208,27 +216,74 @@ object UsageStatsProvider {
         }
     }
 
+    /** How many past days the system may still have, at most: it drops its daily buckets after. */
+    const val PAST_DAYS = 10
+
     /**
      * The foreground time per app for each of the last [days] calendar days (today first): from
      * the event log where it still reaches, which is exact to the day, from the daily buckets
-     * further back, which spill over from the day before (see [foregroundTimeByPackage]).
+     * further back, which are only about as long as the day they stand for.
      */
     fun queryDailyUsage(days: Int): List<Pair<LocalDate, Map<String, Long>>> {
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
-        return (0 until days).map { dayOffset ->
+        // one day more than asked for tells whether the log has all of the last one
+        val fromEvents = (0..days).map { dayOffset ->
             val date = today.minusDays(dayOffset.toLong())
             val startMs = date.startOfDayMillis(zone)
             val endMs = minOf(date.plusDays(1).startOfDayMillis(zone), System.currentTimeMillis())
             val events = queryEventCounts(startMs, endMs)
-            val fromEvents = events.foregroundTimeByPackage()
+            val totals = events.foregroundTimeByPackage()
             // a day the log no longer has leaves no session and no launch behind
-            val retained = fromEvents.isNotEmpty() || events.launchCounts.isNotEmpty()
-            date to if (retained) {
-                fromEvents
-            } else {
-                queryForPeriod(startMs, endMs).mapValues { it.value.screenTimeMs }
-            }
+            totals.takeIf { it.isNotEmpty() || events.launchCounts.isNotEmpty() }
         }
+        val fromBuckets = if (fromEvents.take(days).zip(fromEvents.drop(1)).all { (a, b) -> a != null && b != null }) {
+            emptyMap()
+        } else {
+            bucketsByDate(usageStatsManager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                today.minusDays(days.toLong()).startOfDayMillis(zone), System.currentTimeMillis()
+            ).map { Bucket(it.packageName, it.firstTimeStamp, it.lastTimeStamp, it.screenTimeMs) }, zone)
+        }
+        return mergeDays(today, days, fromEvents, fromBuckets)
+    }
+
+    /** One app's time in one of the system's daily buckets. */
+    internal data class Bucket(
+        val packageName: String, val startMs: Long, val endMs: Long, val timeMs: Long
+    )
+
+    /**
+     * The time per app by day. A bucket is a day long but does not begin at midnight, so it counts
+     * for the one day its middle lies in; counting it for both days it touches would double them.
+     */
+    internal fun bucketsByDate(
+        buckets: List<Bucket>, zone: ZoneId
+    ): Map<LocalDate, Map<String, Long>> = buckets
+        .filter { it.timeMs > 0L }
+        // one query can hand back the same bucket more than once
+        .distinctBy { it.packageName to it.startMs }
+        .groupBy {
+            Instant.ofEpochMilli(it.startMs + (it.endMs - it.startMs) / 2).atZone(zone).toLocalDate()
+        }
+        .mapValues { (_, ofDay) ->
+            ofDay.groupingBy { it.packageName }.fold(0L) { ms, bucket -> ms + bucket.timeMs }
+        }
+
+    /**
+     * The last [days] days before and with [today], from [fromEvents] (today first, null for a day
+     * the log does not have) or [fromBuckets]. The oldest day of the log may have lost its first
+     * hours, so there the bucket is the better record.
+     */
+    internal fun mergeDays(
+        today: LocalDate,
+        days: Int,
+        fromEvents: List<Map<String, Long>?>,
+        fromBuckets: Map<LocalDate, Map<String, Long>>,
+    ): List<Pair<LocalDate, Map<String, Long>>> = (0 until days).map { dayOffset ->
+        val date = today.minusDays(dayOffset.toLong())
+        val events = fromEvents.getOrNull(dayOffset)
+        val isWhole = dayOffset == 0 || fromEvents.getOrNull(dayOffset + 1) != null
+        date to ((if (isWhole) events else null) ?: fromBuckets[date] ?: events ?: emptyMap())
     }
 }

@@ -12,6 +12,7 @@ import com.flx_apps.digitaldetox.util.UsageAccessUtil
 import com.flx_apps.digitaldetox.util.isInstalled
 import com.flx_apps.digitaldetox.util.startOfDayMillis
 import dagger.hilt.android.EntryPointAccessors
+import timber.log.Timber
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -40,6 +41,11 @@ data class TrendsSummary(
     /** The restricted apps, most used first, where the groups name them. */
     val restrictedApps: List<String> = emptyList(),
 ) {
+    /** How many days there are to show, with today: from the first known one, a week at least. */
+    val shownDays: Int
+        get() = dayMs.dropWhile { it == null }.size
+            .coerceAtLeast(minOf(WEEK + 1, dayMs.size))
+
     val last24hMs: Long? get() = hourMs?.sum()
 
     /** The average of the last full week, today not included. */
@@ -60,7 +66,7 @@ data class TrendsSummary(
 
         /** A bar for each: today, the full week before it, and the week that one is compared to. */
         const val DAYS = 15
-        private const val WEEK = 7
+        const val WEEK = 7
 
         /** With fewer days than this, a week's average says little. */
         private const val MIN_DAYS = 3
@@ -119,6 +125,9 @@ data class TrendsSummary(
             val repository = EntryPointAccessors.fromApplication(
                 context.applicationContext, UsageStatsSnapshotEntryPoint::class.java
             ).repository()
+            // what the system still has of the days from before DetoxDroid wrote them down
+            if (readsOs) runCatching { repository.keepPastDays() }
+                .onFailure { Timber.w(it, "Could not keep the past days") }
             val days = repository
                 .getHistorical(
                     first, today, if (readsOs) UsageSource.OS else UsageSource.SELF_MEASURED
@@ -132,13 +141,6 @@ data class TrendsSummary(
                 }
                 .toMutableMap()
             if (readsOs) {
-                // the system keeps about a week of days from before DetoxDroid wrote them down
-                UsageStatsProvider.queryDailyUsage(BACKFILL_DAYS).forEach { (date, timeByApp) ->
-                    // an empty day is one the system no longer has
-                    if (date !in days && timeByApp.isNotEmpty()) {
-                        days[date] = timeByApp.filterKeys { !exclusions.excludes(it) }
-                    }
-                }
                 days[today] = UsageStatsProvider
                     .foregroundTimeByPackage(today.startOfDayMillis(), now)
                     .filterKeys { !exclusions.excludes(it) }
@@ -190,7 +192,5 @@ data class TrendsSummary(
 
         /** Shorter than this reads as no time at all. */
         private const val MIN_APP_MS = 60_000L
-
-        private const val BACKFILL_DAYS = 7
     }
 }

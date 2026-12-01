@@ -140,6 +140,7 @@
             android:layout_marginStart="25dp">
 
             <TextView
+                android:id="@+id/widget_trends_days_start"
                 style="@style/WidgetToday.Label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

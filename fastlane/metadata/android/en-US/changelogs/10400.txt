@@ -1,0 +1,7 @@
+### Release v1.4.0
+
+✨ New Features
+- gray from the start, with color to ask for
+
+🐛 Bug Fixes
+- gray the app that is open when the service starts

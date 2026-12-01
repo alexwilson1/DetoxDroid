@@ -1,0 +1,4 @@
+### Release v1.5.0
+
+✨ New Features
+- count restricted apps, and show trends in one row

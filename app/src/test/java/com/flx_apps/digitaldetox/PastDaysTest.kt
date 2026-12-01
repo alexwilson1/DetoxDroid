@@ -54,10 +54,22 @@ class PastDaysTest {
     }
 
     @Test
-    fun aDayNobodyHasIsEmpty() {
-        val events = listOf(mapOf("a" to 1L), mapOf("a" to 2L), null, null)
+    fun theOldestDayOfTheLogIsNotTakenFromIt() {
+        val events = listOf(mapOf("a" to 1L), null, mapOf("a" to 530L), null)
         val days = UsageStatsProvider.mergeDays(today, 3, events, emptyMap())
-        assertEquals(listOf(mapOf("a" to 1L), mapOf("a" to 2L), emptyMap()), days.map { it.second })
+        assertEquals(listOf(mapOf("a" to 1L), emptyMap(), emptyMap()), days.map { it.second })
+        // a day the phone was off does not make the one after it the oldest
+        val gap = listOf(mapOf("a" to 1L), mapOf("a" to 2L), null, mapOf("a" to 3L))
+        assertEquals(
+            mapOf("a" to 2L), UsageStatsProvider.mergeDays(today, 3, gap, emptyMap())[1].second
+        )
+    }
+
+    @Test
+    fun aDayNobodyHasIsEmpty() {
+        val events = listOf(mapOf("a" to 1L), null, mapOf("a" to 2L), null)
+        val days = UsageStatsProvider.mergeDays(today, 3, events, emptyMap())
+        assertEquals(listOf(mapOf("a" to 1L), emptyMap(), emptyMap()), days.map { it.second })
         assertEquals(today.minusDays(2), days.last().first)
     }
 }

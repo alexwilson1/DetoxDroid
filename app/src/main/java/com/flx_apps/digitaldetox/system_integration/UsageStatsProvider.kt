@@ -38,6 +38,9 @@ object UsageStatsProvider {
      */
     private const val SESSION_GAP_THRESHOLD_MS = 5L * 60L * 1000L
 
+    /** How far back [inFrontAt] looks for the app to have come to the front. */
+    private const val LOOK_BACK_MS = 24L * 60L * 60L * 1000L
+
     private val usageStatsManager: UsageStatsManager
         get() = DetoxDroidApplication.appContext.getSystemService(
             Context.USAGE_STATS_SERVICE
@@ -133,7 +136,8 @@ object UsageStatsProvider {
         var currentPkg: String? = null
         var currentStartMs: Long = 0
         // until the first app comes to the front inside the range, a pause is the app that was
-        // already in front when the range began, in front since then
+        // already in front when the range began, in front since then: if the log knows of it, as
+        // it may itself begin inside the range
         var beforeFirstResume = true
 
         fun endCurrentSession(endTimeMs: Long) {
@@ -168,8 +172,10 @@ object UsageStatsProvider {
 
                 UsageEvents.Event.ACTIVITY_PAUSED -> {
                     if (beforeFirstResume && currentPkg == null) {
-                        currentPkg = event.packageName
-                        currentStartMs = startMs
+                        if (inFrontAt(startMs) == event.packageName) {
+                            currentPkg = event.packageName
+                            currentStartMs = startMs
+                        }
                         beforeFirstResume = false
                     }
                     if (currentPkg == event.packageName) {
@@ -195,6 +201,31 @@ object UsageStatsProvider {
         endCurrentSession(endMs)
 
         return EventCounts(launchCounts, hourBuckets, unlockCount, unlockHourBuckets, sessions)
+    }
+
+    /** The moment [inFrontAt] was last asked about, and the answer. */
+    @Volatile
+    private var lastInFront: Pair<Long, String?>? = null
+
+    /** The app the event log says was in front at [timeMs], by what happened before it. */
+    private fun inFrontAt(timeMs: Long): String? {
+        lastInFront?.takeIf { it.first == timeMs }?.let { return it.second }
+        val events = usageStatsManager.queryEvents(timeMs - LOOK_BACK_MS, timeMs)
+        val event = UsageEvents.Event()
+        var inFront: String? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> inFront = event.packageName
+                UsageEvents.Event.ACTIVITY_PAUSED ->
+                    if (inFront == event.packageName) inFront = null
+
+                UsageEvents.Event.DEVICE_SHUTDOWN, UsageEvents.Event.DEVICE_STARTUP -> inFront = null
+            }
+        }
+        // without usage access there is nothing to remember an answer from
+        if (event.timeStamp > 0L) lastInFront = timeMs to inFront
+        return inFront
     }
 
     /**
@@ -237,7 +268,7 @@ object UsageStatsProvider {
             // a day the log no longer has leaves no session and no launch behind
             totals.takeIf { it.isNotEmpty() || events.launchCounts.isNotEmpty() }
         }
-        val fromBuckets = if (fromEvents.take(days).zip(fromEvents.drop(1)).all { (a, b) -> a != null && b != null }) {
+        val fromBuckets = if (fromEvents.all { it != null }) {
             emptyMap()
         } else {
             bucketsByDate(usageStatsManager.queryUsageStats(
@@ -273,7 +304,7 @@ object UsageStatsProvider {
     /**
      * The last [days] days before and with [today], from [fromEvents] (today first, null for a day
      * the log does not have) or [fromBuckets]. The oldest day of the log may have lost its first
-     * hours, so there the bucket is the better record.
+     * hours, so there it is the bucket or nothing.
      */
     internal fun mergeDays(
         today: LocalDate,
@@ -283,7 +314,7 @@ object UsageStatsProvider {
     ): List<Pair<LocalDate, Map<String, Long>>> = (0 until days).map { dayOffset ->
         val date = today.minusDays(dayOffset.toLong())
         val events = fromEvents.getOrNull(dayOffset)
-        val isWhole = dayOffset == 0 || fromEvents.getOrNull(dayOffset + 1) != null
-        date to ((if (isWhole) events else null) ?: fromBuckets[date] ?: events ?: emptyMap())
+        val isWhole = dayOffset == 0 || fromEvents.drop(dayOffset + 1).any { it != null }
+        date to (events?.takeIf { isWhole } ?: fromBuckets[date] ?: emptyMap())
     }
 }

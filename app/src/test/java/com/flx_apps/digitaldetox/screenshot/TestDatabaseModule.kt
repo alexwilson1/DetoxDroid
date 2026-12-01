@@ -3,6 +3,7 @@ package com.flx_apps.digitaldetox.screenshot
 import android.content.Context
 import androidx.room.Room
 import com.flx_apps.digitaldetox.data.AppDatabase
+import com.flx_apps.digitaldetox.data.BypassEventDao
 import com.flx_apps.digitaldetox.data.DailyAppUsageDao
 import com.flx_apps.digitaldetox.data.DailyDeviceStatsDao
 import com.flx_apps.digitaldetox.data.DailyGrayscaleStatsDao
@@ -54,4 +55,7 @@ object TestDatabaseModule {
     @Provides
     fun provideDailyWebsiteUsageDao(db: AppDatabase): DailyWebsiteUsageDao =
         db.dailyWebsiteUsageDao()
+
+    @Provides
+    fun provideBypassEventDao(db: AppDatabase): BypassEventDao = db.bypassEventDao()
 }

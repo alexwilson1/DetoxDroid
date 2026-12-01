@@ -10,6 +10,9 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.data.DataStorePropertyTransformer
@@ -510,6 +513,7 @@ object BreakDoomScrollingFeature : Feature(), OnScrollEventSubscriptionFeature,
         cooldowns.clear(packageName)
         activeScrollViews.clear()
         finishGrace.start(packageName, lastCooldownScopes[packageName])
+        BypassLog.onLetThrough(BypassType.SCROLL_GRACE, packageName)
         cancelGraceTimeout(packageName)
         scheduleGraceTimeout(appContext, packageName, FinishGraceTracker.DEFAULT_TIMEOUT_MS)
     }
@@ -548,6 +552,7 @@ object BreakDoomScrollingFeature : Feature(), OnScrollEventSubscriptionFeature,
     ) {
         cancelGraceTimeout(packageName)
         val grace = finishGrace.end(packageName) ?: return
+        BypassLog.onLetThroughEnded(BypassType.SCROLL_GRACE, BypassEnd.LEFT, packageName)
         if (!isActivated || PauseButtonFeature.isFeaturePaused(this)) return
         val cooldownScope = if (escalateToWholeApp) null else grace.surfaceId
         lastCooldownScopes[packageName] = cooldownScope
@@ -561,6 +566,7 @@ object BreakDoomScrollingFeature : Feature(), OnScrollEventSubscriptionFeature,
     private fun endGraceSilently(packageName: String) {
         cancelGraceTimeout(packageName)
         finishGrace.end(packageName)?.let {
+            BypassLog.onLetThroughEnded(BypassType.SCROLL_GRACE, BypassEnd.LEFT, packageName)
             cooldowns.start(packageName, it.surfaceId, cooldownTime)
         }
     }

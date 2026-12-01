@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.core.os.bundleOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.feature_types.NeedsPermissionsFeature
 import com.flx_apps.digitaldetox.features.BreakDoomScrollingFeature
 import com.flx_apps.digitaldetox.rules.GroupId
@@ -44,12 +45,16 @@ class RuleGroupViewModel @Inject constructor(
     private val _version = MutableStateFlow(0)
     val version: StateFlow<Int> = _version
 
-    fun setEnabled(enabled: Boolean) = edit { isEnabled = enabled }
+    fun setEnabled(enabled: Boolean) {
+        edit { isEnabled = enabled }
+        BypassLog.onGroupSwitched(groupId, on = enabled)
+    }
 
     fun rename(name: String) = edit { this.name = name.trim() }
 
     fun delete() {
         RuleGroups.delete(groupId)
+        BypassLog.onGroupDeleted(groupId)
         _version.update { it + 1 }
     }
 

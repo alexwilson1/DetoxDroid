@@ -10,6 +10,9 @@ import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.data.DataStorePropertyTransformer
@@ -90,6 +93,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
      */
     fun skipWaitUntilScreenOff(packageName: String) {
         waitedForApps += packageName
+        BypassLog.onLetThrough(BypassType.WAIT_OPENED, packageName)
     }
 
     /**
@@ -174,6 +178,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
 
     override fun onPause(context: Context) {
         waitedForApps.clear()
+        BypassLog.onLetThroughEnded(BypassType.WAIT_OPENED, BypassEnd.SUPERSEDED)
         if (operationMode == DisableAppsMode.DEACTIVATE) {
             // whatever is hidden comes back when DetoxDroid is paused
             setAppsDeactivated(context, lockableApps() + hiddenApps, false)
@@ -280,6 +285,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
      */
     override fun onScreenTurnedOff(context: Context?) {
         waitedForApps.clear()
+        BypassLog.onLetThroughEnded(BypassType.WAIT_OPENED, BypassEnd.SCREEN_OFF)
         leavingWebsite = null
     }
 

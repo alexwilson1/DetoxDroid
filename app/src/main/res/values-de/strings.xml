@@ -1079,4 +1079,41 @@
     <string name="debugLog_newest">Zu den neuesten Einträgen</string>
     <string name="debugLog_hint">Tipp auf einen Eintrag, um ihn aufzuklappen, halt ihn gedrückt, um ihn zu kopieren, und tipp auf sein Tag, um nur dieses Tag zu sehen.</string>
     <!-- endregion -->
+
+    <!-- region Bypasses -->
+    <string name="home_pauseOrStop_nudge">Das wäre heute Pause %1$d. Bisher hast du %2$s pausiert.</string>
+    <string name="bypass_title">Umgehungen</string>
+    <string name="bypass_empty">Keine in diesem Zeitraum. Gezählt wird seit dem Update, das dies eingeführt hat.</string>
+    <string name="bypass_total">Insgesamt %1$s, im Schnitt je %2$s</string>
+    <string name="bypass_planned">Pausen: geplant %1$s, gedauert %2$s im Schnitt</string>
+    <string name="bypass_byType_count">%1$d× · %2$s</string>
+    <string name="bypass_apps">Dabei genutzte Apps</string>
+    <string name="bypass_hours">Wann du deine Regeln umgangen hast</string>
+    <string name="bypass_history_show">Verlauf zeigen</string>
+    <string name="bypass_history_hide">Verlauf ausblenden</string>
+    <string name="bypass_ongoing">läuft noch</string>
+    <string name="bypass_website">eine Website</string>
+    <string name="bypass_deletedGroup">eine gelöschte Gruppe</string>
+    <string name="bypass_plannedFor">geplant %s</string>
+    <string name="bypass_groupOff_note">Ausgeschaltete Gruppen zählen nicht zur Summe.</string>
+    <string name="bypass_type_pauseHome">Auf der Startseite pausiert</string>
+    <string name="bypass_type_pauseQuick">Per Kachel, Taste oder Benachrichtigung pausiert</string>
+    <string name="bypass_type_waitOpened">Nach dem Warten geöffnet</string>
+    <string name="bypass_type_scrollGrace">Bei der Scroll-Pause noch eins zu Ende</string>
+    <string name="bypass_type_stop">DetoxDroid ausgeschaltet</string>
+    <string name="bypass_type_groupOff">Gruppe ausgeschaltet</string>
+    <string name="bypass_end_expired">abgelaufen</string>
+    <string name="bypass_end_resumed">früher beendet</string>
+    <string name="bypass_end_brake">durch die Bremse beendet</string>
+    <string name="bypass_end_screenOff">bis der Bildschirm ausging</string>
+    <string name="bypass_end_left">bis du gegangen bist</string>
+    <string name="bypass_end_switchedOn">wieder eingeschaltet</string>
+    <string name="bypass_end_superseded">vorzeitig beendet</string>
+    <string name="bypass_end_interrupted">durch einen Neustart unterbrochen</string>
+    <string name="bypass_tooltip">%1$d:00 · %2$d×</string>
+    <plurals name="bypass_count">
+        <item quantity="one">%d Mal</item>
+        <item quantity="other">%d Mal</item>
+    </plurals>
+    <!-- endregion -->
 </resources>

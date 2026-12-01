@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.flx_apps.digitaldetox.bypass.BypassType
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.OneMinuteInMs
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
@@ -121,7 +124,7 @@ object PauseButtonFeature : Feature(), LockableFeature {
      * a new pause).
      */
     private val autoResumeRunnable = Runnable {
-        kotlin.runCatching { if (!isPausing()) resume() }
+        kotlin.runCatching { if (!isPausing()) resume(BypassEnd.EXPIRED) }
             .onFailure { Timber.e(it, "Could not end the pause") }
     }
 
@@ -137,8 +140,9 @@ object PauseButtonFeature : Feature(), LockableFeature {
     /**
      * Starts a user-initiated pause: all active features are suspended until [pauseUntil].
      */
-    private fun beginPause(context: Context, duration: Long) {
+    private fun beginPause(context: Context, duration: Long, type: BypassType) {
         pauseUntil = System.currentTimeMillis() + duration
+        BypassLog.onPauseStarted(type, plannedEndAt = pauseUntil)
         mainHandler.removeCallbacks(autoResumeRunnable)
         mainHandler.postDelayed(autoResumeRunnable, duration + 250)
         Toast.makeText(
@@ -168,7 +172,7 @@ object PauseButtonFeature : Feature(), LockableFeature {
      */
     fun pauseFor(context: Context, duration: Long) {
         if (!isPauseAllowed(context)) return
-        beginPause(context, duration)
+        beginPause(context, duration, BypassType.PAUSE_HOME)
         suspendFeatures(context, stop = false)
     }
 
@@ -203,7 +207,7 @@ object PauseButtonFeature : Feature(), LockableFeature {
 
     fun pauseFeatures(context: Context, stop: Boolean = false) {
         if (!isActivated && !stop) return
-        if (!stop) beginPause(context, pauseDuration) // a user pause; a stop just suspends the features
+        if (!stop) beginPause(context, pauseDuration, BypassType.PAUSE_QUICK) // a user pause; a stop just suspends the features
         suspendFeatures(context, stop)
     }
 
@@ -220,7 +224,9 @@ object PauseButtonFeature : Feature(), LockableFeature {
         DetoxDroidAccessibilityService.updateState()
     }
 
-    fun resume() {
+    /** Ends the pause. [reason] is for the bypass log. */
+    fun resume(reason: BypassEnd = BypassEnd.RESUMED) {
+        BypassLog.onPauseEnded(reason)
         // keep the actual end of the pause so the "minimum time between pauses" cooldown starts
         // from the resume instead of being skipped entirely
         pauseUntil = pauseUntil.coerceAtMost(System.currentTimeMillis())

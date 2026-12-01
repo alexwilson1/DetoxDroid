@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyGrayscaleStats::class,
         DailyDeviceStats::class,
         SelfMeasuredAppUsage::class,
-        DailyWebsiteUsage::class
+        DailyWebsiteUsage::class,
+        BypassEvent::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(LocalDbTypeConverters::class)
@@ -24,8 +25,32 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun dailyDeviceStatsDao(): DailyDeviceStatsDao
     abstract fun selfMeasuredAppUsageDao(): SelfMeasuredAppUsageDao
     abstract fun dailyWebsiteUsageDao(): DailyWebsiteUsageDao
+    abstract fun bypassEventDao(): BypassEventDao
 
     companion object {
+        /** v6 adds the [BypassEvent] table (when and for how long the rules were got past). */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `bypass_events` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`type` TEXT NOT NULL, " +
+                        "`startedAt` INTEGER NOT NULL, " +
+                        "`plannedEndAt` INTEGER, " +
+                        "`endedAt` INTEGER, " +
+                        "`endReason` TEXT, " +
+                        "`subject` TEXT, " +
+                        "`lastSeenAt` INTEGER NOT NULL, " +
+                        "`apps` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_bypass_events_startedAt` " +
+                        "ON `bypass_events` (`startedAt`)"
+                )
+            }
+        }
+
         /** v2 adds the [DailyDeviceStats] table (persisted unlock counts and hour histograms). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {

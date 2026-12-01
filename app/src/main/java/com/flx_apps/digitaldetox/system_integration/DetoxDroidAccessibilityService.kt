@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.MainActivity
 import com.flx_apps.digitaldetox.R
@@ -375,6 +376,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         updateState()
 
         UsageStatsTracker.init(this)
+        BypassLog.init(this)
     }
 
     override fun onServiceConnected() {
@@ -388,6 +390,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         ServiceReliabilityScheduler.schedule(this)
         ServiceReliabilityScheduler.scheduleNextScheduleBoundary(this)
         ForceStopRecovery.recordRunning(this, true)
+        BypassLog.onServiceStarted()
         DetoxDroidDeviceAdminReceiver.allowSystemBackups(this)
     }
 
@@ -550,6 +553,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         websiteMonitor.browserPackage?.let { strandedPages.onPageShown(it, websiteMonitor.page) }
         UsageStatsTracker.onWebsite(countedSite(packageName))
         val foreground = Rules.onForeground(packageName, pageInFront(packageName))
+        BypassLog.onForeground(packageName, foreground.subject)
         dispatchedSubject = foreground.subject
         dispatchToFeatures(foreground.subject, accessibilityEvent)
     }
@@ -596,6 +600,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         strandedPages.onPageShown(app, websiteMonitor.page)
         UsageStatsTracker.onWebsite(countedSite(app))
         val foreground = Rules.onForeground(app, websiteMonitor.page)
+        BypassLog.onForeground(app, foreground.subject)
         if (dispatchedSubject == foreground.subject) return
         dispatchedSubject = foreground.subject
         dispatchToFeatures(foreground.subject, AccessibilityEventUtil.createEvent(isFullScreen = true))
@@ -709,6 +714,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
 
         UsageStatsTracker.shutdown()
         ForceStopRecovery.recordRunning(this, false)
+        BypassLog.onServiceStopped(byUser = !AccessibilityServiceController.isEnabledInSettings(this))
 
         mainHandler.removeCallbacks(settleForegroundApp)
         // pausing stops the budgets as well: nothing is in front of a service that is gone

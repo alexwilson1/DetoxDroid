@@ -11,6 +11,7 @@ import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
 import com.flx_apps.digitaldetox.ui.theme.AppearanceSettings
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
@@ -103,6 +104,7 @@ class DetoxDroidApplication : Application(), Configuration.Provider {
         ServiceReliabilityScheduler.schedule(this)
         restoreDisplayFiltersIfStopped()
         UsageStatsTracker.init(this)
+        BypassLog.init(this)
         AppearanceSettings.preload()
         // Flavor seam: no-op in FOSS; the Google Play flavor connects Play Billing and restores
         // the premium entitlement here.

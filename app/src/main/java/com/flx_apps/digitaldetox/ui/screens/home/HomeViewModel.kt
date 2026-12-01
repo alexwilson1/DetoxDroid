@@ -4,6 +4,14 @@ import android.app.Application
 import android.content.Intent
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
+import com.flx_apps.digitaldetox.util.startOfDayMillis
+import com.flx_apps.digitaldetox.bypass.BypassLog
+import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.features.CommitmentPasswordFeature
 import com.flx_apps.digitaldetox.features.EmergencyBrakeFeature
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
@@ -25,6 +33,9 @@ enum class HomeScreenSnackbarState {
     Hidden, ShowStartAcccessibilityServiceManually, CommitmentPasswordLocked, BrakeRunning
 }
 
+/** How often the user paused today, and for how long altogether. */
+data class PausesToday(val count: Int, val totalMs: Long)
+
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val application: Application
@@ -38,6 +49,10 @@ class HomeViewModel @Inject constructor(
 
     private val _snackbarState = MutableStateFlow(HomeScreenSnackbarState.Hidden)
     val snackbarState: StateFlow<HomeScreenSnackbarState> = _snackbarState
+
+    /** The pauses there were today, for the pause dialog to mention; null until they are read. */
+    private val _pausesToday = MutableStateFlow<PausesToday?>(null)
+    val pausesToday: StateFlow<PausesToday?> = _pausesToday
 
     private val _showPauseOrStopDialog = MutableStateFlow(false)
     val showPauseOrStopDialog: StateFlow<Boolean> = _showPauseOrStopDialog
@@ -57,6 +72,19 @@ class HomeViewModel @Inject constructor(
             return
         }
         setShowPauseOrStopDialog(true)
+        _pausesToday.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val zone = ZoneId.systemDefault()
+                val now = System.currentTimeMillis()
+                val start = LocalDate.now().startOfDayMillis(zone)
+                // the home screen makes this view model without Hilt, so nothing can be injected
+                val pauses = BypassLog.dao(application).getStartedBetween(start, now + 1)
+                    .filter { BypassSummary.typeOf(it)?.isPause == true }
+                _pausesToday.value =
+                    PausesToday(pauses.size, pauses.sumOf { BypassSummary.durationMs(it, now) })
+            }.onFailure { Timber.w(it, "Could not read today's pauses") }
+        }
     }
 
     /**

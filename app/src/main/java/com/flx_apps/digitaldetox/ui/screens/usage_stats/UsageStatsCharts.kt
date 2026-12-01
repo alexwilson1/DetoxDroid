@@ -229,7 +229,7 @@ fun TimeOfDayBarChart(hourBuckets: IntArray) {
  * Shared by the app-opens and screen-unlocks cards.
  */
 @Composable
-private fun HourBucketsChart(
+internal fun HourBucketsChart(
     buckets: IntArray,
     modifier: Modifier,
     tooltipTextFor: (hour: Int, count: Int) -> String

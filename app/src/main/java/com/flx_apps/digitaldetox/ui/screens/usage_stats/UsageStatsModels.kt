@@ -1,5 +1,6 @@
 package com.flx_apps.digitaldetox.ui.screens.usage_stats
 
+import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.rules.GroupId
 import com.flx_apps.digitaldetox.rules.Step
 import com.flx_apps.digitaldetox.websites.Websites
@@ -113,5 +114,9 @@ data class UsageStatsUiState(
     /** Whether the time on websites is counted, see [UsageStatsSettings.countWebsites]. */
     val countsWebsites: Boolean = false,
     /** The browsers the time on websites can be counted in, by name; null until known. */
-    val readableBrowsers: List<String>? = null
+    val readableBrowsers: List<String>? = null,
+    /** How the rules were got past in the period. */
+    val bypasses: BypassSummary = BypassSummary(),
+    /** The apps of [bypasses] by name. */
+    val bypassAppLabels: Map<String, String> = emptyMap()
 )

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
@@ -330,7 +331,7 @@ object EmergencyBrakeFeature : Feature(), LockableFeature {
             // a brake ends a pause; resuming starts every feature the pause had suspended, which
             // includes the ones the brake has just opened the schedule of
             FeaturesProvider.reloadActiveFeatures()
-            PauseButtonFeature.resume()
+            PauseButtonFeature.resume(BypassEnd.BRAKE)
             // a feature exempt from pauses was never suspended, so resuming leaves it alone, and
             // one the brake has just made active has not started yet
             FeaturesProvider.activeFeatures

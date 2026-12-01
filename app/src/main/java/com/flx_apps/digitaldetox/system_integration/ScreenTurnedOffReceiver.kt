@@ -3,6 +3,7 @@ package com.flx_apps.digitaldetox.system_integration
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.features.FeaturesProvider
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
 import com.flx_apps.digitaldetox.feature_types.OnScreenTurnedOffSubscriptionFeature
@@ -21,6 +22,7 @@ class ScreenTurnedOffReceiver : BroadcastReceiver() {
         // nothing is in front of a screen that is off, so the groups' budgets stop counting
         Rules.onNothingInFront()
         UsageStatsTracker.onScreenTurnedOff()
+        BypassLog.onForeground(null)
         // the widget on the lock screen should show the stretch of use that just ended
         context?.let { ScreenTimeSurfaces.refreshAfterScreenOff(it) }
         FeaturesProvider.activeFeatures.intersect(FeaturesProvider.onScreenTurnedOffFeatures)

@@ -1132,4 +1132,41 @@
     <string name="debugLog_newest">Go to the newest entries</string>
     <string name="debugLog_hint">Tap an entry to expand it, hold it to copy it, and tap its tag to see only that tag.</string>
     <!-- endregion -->
+
+    <!-- region Bypasses -->
+    <string name="home_pauseOrStop_nudge">This would be pause %1$d today. You\'ve paused for %2$s so far.</string>
+    <string name="bypass_title">Bypasses</string>
+    <string name="bypass_empty">None in this period. Counting began with the update that added this.</string>
+    <string name="bypass_total">%1$s in total, %2$s each on average</string>
+    <string name="bypass_planned">Pauses: planned %1$s, took %2$s on average</string>
+    <string name="bypass_byType_count">%1$d× · %2$s</string>
+    <string name="bypass_apps">Apps used meanwhile</string>
+    <string name="bypass_hours">When you got past your rules</string>
+    <string name="bypass_history_show">Show history</string>
+    <string name="bypass_history_hide">Hide history</string>
+    <string name="bypass_ongoing">still going on</string>
+    <string name="bypass_website">a website</string>
+    <string name="bypass_deletedGroup">a deleted group</string>
+    <string name="bypass_plannedFor">planned %s</string>
+    <string name="bypass_groupOff_note">Groups that are off are not part of the totals.</string>
+    <string name="bypass_type_pauseHome">Paused from the home screen</string>
+    <string name="bypass_type_pauseQuick">Paused by tile, key or notification</string>
+    <string name="bypass_type_waitOpened">Opened after a wait</string>
+    <string name="bypass_type_scrollGrace">Finished one more on a scroll break</string>
+    <string name="bypass_type_stop">DetoxDroid switched off</string>
+    <string name="bypass_type_groupOff">Group switched off</string>
+    <string name="bypass_end_expired">ran out</string>
+    <string name="bypass_end_resumed">ended early</string>
+    <string name="bypass_end_brake">ended by the brake</string>
+    <string name="bypass_end_screenOff">until the screen went off</string>
+    <string name="bypass_end_left">until you left</string>
+    <string name="bypass_end_switchedOn">switched on again</string>
+    <string name="bypass_end_superseded">cut short</string>
+    <string name="bypass_end_interrupted">interrupted by a restart</string>
+    <string name="bypass_tooltip">%1$d:00 · %2$d×</string>
+    <plurals name="bypass_count">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <!-- endregion -->
 </resources>

@@ -5,6 +5,10 @@ import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Intent
+import android.content.pm.PackageManager
+import com.flx_apps.digitaldetox.data.BypassEventDao
+import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DailyAppUsage
 import com.flx_apps.digitaldetox.data.DailyWebsiteUsage
@@ -45,7 +49,8 @@ import kotlin.math.sqrt
 @HiltViewModel
 class UsageStatsViewModel @Inject constructor(
     application: Application,
-    private val repository: UsageStatsRepository
+    private val repository: UsageStatsRepository,
+    private val bypassEventDao: BypassEventDao
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(UsageStatsUiState())
@@ -209,6 +214,35 @@ class UsageStatsViewModel @Inject constructor(
                 computeDeltas = true
             )
         }
+        loadBypasses(state, today)
+    }
+
+    private suspend fun loadBypasses(state: UsageStatsUiState, today: LocalDate) {
+        val (start, end) = when {
+            state.selectedDay != null -> state.selectedDay to state.selectedDay
+            state.timeFrame == TimeFrame.TODAY -> today to today
+            state.timeFrame == TimeFrame.CUSTOM -> state.customStart to state.customEnd
+            else -> today.minusDays(state.timeFrame.days - 1L) to today
+        }
+        val zone = ZoneId.systemDefault()
+        val context = getApplication<Application>()
+        // the launcher in use only: the system settings register as a home screen as well
+        val launcher = context.packageManager.resolveActivity(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY
+        )?.activityInfo?.packageName
+        val ignored = setOfNotNull(context.packageName, launcher)
+        val summary = BypassSummary.of(
+            bypassEventDao.getStartedBetween(
+                start.startOfDayMillis(zone), end.plusDays(1).startOfDayMillis(zone)
+            ),
+            now = System.currentTimeMillis(), zone = zone,
+            ignoreApp = { it in ignored || exclusions.excludes(it) }
+        )
+        val apps = summary.appTimes.map { it.first } + summary.events.mapNotNull { it.subject }
+            .filterNot { RuleGroups.isGroupId(it) }
+        val labels = apps.distinct().associateWith { context.appLabel(it) }
+        _uiState.update { it.copy(bypasses = summary, bypassAppLabels = labels) }
     }
 
     private suspend fun loadToday(today: LocalDate) {

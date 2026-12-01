@@ -255,6 +255,10 @@ fun UsageStatsScreen(
                 }
 
                 item {
+                    BypassCard(state.bypasses, state.bypassAppLabels)
+                }
+
+                item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically

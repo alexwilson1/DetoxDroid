@@ -93,7 +93,6 @@ fun BreakDoomScrollingOverlay() {
         } else null,
         onExitApp = {
             // best-effort: kill the doom-scrolling app so it also disappears from recents
-            // (works when Shizuku is set up; otherwise degrades gracefully, never crashes)
             overlayService?.leave(forceStop = true)
         },
         onPullBrake = {

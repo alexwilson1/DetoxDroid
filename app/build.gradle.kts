@@ -49,18 +49,12 @@ android {
         }
     }
 
-    // Distribution flavors: `foss` is the complete app that
-    // GitHub/F-Droid ship; `googlePlay` swaps the premium/review seams for Play Billing and
-    // in-app review. The Google-specific sources and dependencies live in a gitignored private
-    // overlay (`googlePlay.gradle.kts` + `src/googlePlay/`), so public clones build `foss` only.
+    // `foss` is the only flavor; it stays one so the build paths and task names keep their names
     flavorDimensions += "distribution"
     productFlavors {
         create("foss") {
             dimension = "distribution"
             isDefault = true
-        }
-        create("googlePlay") {
-            dimension = "distribution"
         }
     }
     // Generates locales_config.xml from the res/values-* folders and wires it into the manifest,
@@ -197,10 +191,6 @@ dependencies {
     // Material Icons
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Shizuku for elevated permissions without root
-    implementation("dev.rikka.shizuku:api:13.1.5")
-    implementation("dev.rikka.shizuku:provider:13.1.5")
-
     // Security: EncryptedSharedPreferences for commitment password storage
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
@@ -228,11 +218,4 @@ dependencies {
 
 kotlin.sourceSets.all {
     languageSettings.enableLanguageFeature("DataObjects")
-}
-
-// Private Google Play overlay (gitignored). Adds the Play Billing /
-// in-app review dependencies and the upload signing config. Absent in public clones, where only the
-// `foss` flavor is buildable — which is exactly the point.
-if (file("googlePlay.gradle").exists()) {
-    apply(from = "googlePlay.gradle")
 }

@@ -40,7 +40,7 @@ import kotlin.system.exitProcess
  * stays out of both directions, or a backup would be a way around it: export while unlocked, then
  * import the old state back over a lock that is in force. A running brake stays out for the same
  * reason, the premium flag because it is bought, and the rest because it describes this phone
- * rather than a choice: what is suspended through Shizuku right now, the clock anchors, the system
+ * rather than a choice: the clock anchors, the system
  * color settings the grayscale feature owes the user back, today's used-up budgets, the apps and
  * the look picked for a widget id that exists on no other phone. Carried over, each of them is
  * wrong on arrival.

@@ -24,7 +24,6 @@ import com.flx_apps.digitaldetox.ui.screens.rule_groups.GroupBudgetScreen
 import com.flx_apps.digitaldetox.ui.screens.rule_groups.NewRuleGroupScreen
 import com.flx_apps.digitaldetox.ui.screens.rule_groups.RuleGroupScreen
 import com.flx_apps.digitaldetox.ui.screens.schedule.FeatureScheduleScreen
-import com.flx_apps.digitaldetox.ui.screens.shizuku_setup.ShizukuSetupScreen
 import com.flx_apps.digitaldetox.ui.screens.usage_stats.UsageStatsScreen
 import dev.olshevski.navigation.reimagined.AnimatedNavHost
 import dev.olshevski.navigation.reimagined.NavAction
@@ -72,8 +71,6 @@ fun NavHostScreen(navViewModel: NavViewModel = viewModel(viewModelStoreOwner = L
             is NavigationRoutes.Home -> HomeScreen()
 
             is NavigationRoutes.Onboarding -> OnboardingScreen()
-
-            is NavigationRoutes.ShizukuSetup -> ShizukuSetupScreen(goal = route.goal)
 
             is NavigationRoutes.ManageFeature -> FeatureScreen(
                 featureId = route.featureId

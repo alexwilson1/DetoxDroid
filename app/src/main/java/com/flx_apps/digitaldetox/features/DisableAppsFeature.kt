@@ -24,7 +24,6 @@ import com.flx_apps.digitaldetox.feature_types.OnScreenTurnedOffSubscriptionFeat
 import com.flx_apps.digitaldetox.feature_types.PausableFeature
 import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.rules.Rules
-import com.flx_apps.digitaldetox.system_integration.AppSuspender
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidDeviceAdminReceiver
 import com.flx_apps.digitaldetox.system_integration.OverlayService
@@ -40,15 +39,13 @@ import timber.log.Timber
  *
  * [BLOCK] draws a screen over it and needs the overlay permission, which anyone can grant.
  * [DEACTIVATE] hides it outright and needs device owner, which a phone with any account on it
- * cannot give, so for most people it is not an option at all. [SUSPEND] sits between the two: the
- * app is greyed out in the launcher and refuses to start, and all it needs is Shizuku.
+ * cannot give, so for most people it is not an option at all.
  * @see NeedsPermissionsFeature
  * @see android.Manifest.permission.SYSTEM_ALERT_WINDOW
  * @see android.Manifest.permission.BIND_DEVICE_ADMIN
- * @see AppSuspender
  */
 enum class DisableAppsMode {
-    DEACTIVATE, BLOCK, SUSPEND,
+    DEACTIVATE, BLOCK,
 }
 
 val DisableAppsFeatureId = Feature.createId(DisableAppsFeature::class.java)
@@ -57,7 +54,7 @@ val DisableAppsFeatureId = Feature.createId(DisableAppsFeature::class.java)
  * Runs the wait and the lock steps of the groups (see [com.flx_apps.digitaldetox.rules.Step]).
  * Which apps and websites, when, and after how much use is the groups' business; what happens then
  * is decided here: a wait screen before an open, and once a group's lock has taken hold a block
- * screen, a suspension or a hidden launcher icon, depending on [operationMode].
+ * screen or a hidden launcher icon, depending on [operationMode].
  *
  * The feature is on whenever a switched-on group uses one of its steps.
  */
@@ -138,7 +135,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
 
     /**
      * The apps that are locked right now: named by a group whose lock has taken hold. Opening one
-     * ends on the block screen, or finds it deactivated or suspended. None while DetoxDroid is not
+     * ends on the block screen, or finds it deactivated. None while DetoxDroid is not
      * running or the feature is paused.
      */
     fun blockedApps(): Set<String> {
@@ -175,38 +172,12 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
         return !keyguardLocked && audioMode == AudioManager.MODE_NORMAL
     }
 
-    /**
-     * Nothing may be held back while the feature is not enforcing, so a suspension left over from
-     * an earlier run is handed back here. The budget that was used up when it was made has reset
-     * in the meantime, or the schedule that justified it has closed, or the mode has changed.
-     */
-    override fun onStart(context: Context) {
-        releaseSuspendedAppsIfEntitled()
-    }
-
     override fun onPause(context: Context) {
         waitedForApps.clear()
         if (operationMode == DisableAppsMode.DEACTIVATE) {
             // whatever is hidden comes back when DetoxDroid is paused
             setAppsDeactivated(context, lockableApps() + hiddenApps, false)
         }
-        AppSuspender.releaseAll()
-    }
-
-    /**
-     * Hands back anything that is still suspended but should not be. A suspension outlives our
-     * process and the Shizuku session that made it, and nothing in the system lifts it on its own,
-     * so every path that could have ended the enforcement calls this and the periodic service
-     * check calls it again, for the case where Shizuku was gone when it happened.
-     */
-    fun releaseSuspendedAppsIfEntitled() {
-        if (!AppSuspender.hasSuspendedApps) return
-        val stillLocked = if (isActive() && operationMode == DisableAppsMode.SUSPEND) {
-            Rules.lockedApps()
-        } else {
-            emptySet()
-        }
-        AppSuspender.release(AppSuspender.suspended - stillLocked)
     }
 
     /**
@@ -221,18 +192,12 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
     }
 
     /**
-     * Brings the suspended and hidden apps in line with what the groups lock right now, for the
+     * Brings the hidden apps in line with what the groups lock right now, for the
      * modes that keep apps away without a block screen.
      */
     private fun syncHeldBackApps(context: Context) {
         when (operationMode) {
             DisableAppsMode.BLOCK -> {}
-            DisableAppsMode.SUSPEND -> {
-                val locked = Rules.lockedApps()
-                AppSuspender.release(AppSuspender.suspended - locked)
-                AppSuspender.suspend(locked)
-            }
-
             DisableAppsMode.DEACTIVATE -> {
                 val locked = Rules.lockedApps()
                 setAppsDeactivated(context, hiddenApps - locked, false)
@@ -263,9 +228,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
         }
         when (decision) {
             Rules.LockDecision.NotCovered -> {
-                // a suspended app cannot report its own window events, so a budget that reset
-                // or a window that closed reaches the locked apps on the next other app
-                releaseSuspendedAppsIfEntitled()
+                // nothing to hold back
             }
 
             is Rules.LockDecision.Wait -> {
@@ -291,16 +254,13 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
 
     /**
      * Applies the configured [operationMode] to [packageName]: shows the blocking overlay or takes
-     * the locked apps away through device admin or Shizuku. A website cannot be deactivated or
-     * suspended, so it gets the block screen in every mode. So does an app while Shizuku is not
-     * running, which it is not after every reboot until started again: a lock that cannot suspend
-     * blocks rather than letting the app through.
+     * the locked apps away through device admin. A website cannot be deactivated, so it gets the
+     * block screen in every mode.
      */
     private fun enforceOn(context: Context, packageName: String) {
         blockCounter.increment(packageName)
         val mode = when {
             Websites.isWebsite(packageName) -> DisableAppsMode.BLOCK
-            operationMode == DisableAppsMode.SUSPEND && !AppSuspender.isAvailable -> DisableAppsMode.BLOCK
             else -> operationMode
         }
         when (mode) {
@@ -311,7 +271,7 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
                 })
             }
 
-            DisableAppsMode.DEACTIVATE, DisableAppsMode.SUSPEND -> syncHeldBackApps(context)
+            DisableAppsMode.DEACTIVATE -> syncHeldBackApps(context)
         }
     }
 
@@ -321,7 +281,6 @@ object DisableAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
     override fun onScreenTurnedOff(context: Context?) {
         waitedForApps.clear()
         leavingWebsite = null
-        releaseSuspendedAppsIfEntitled()
     }
 
     /**

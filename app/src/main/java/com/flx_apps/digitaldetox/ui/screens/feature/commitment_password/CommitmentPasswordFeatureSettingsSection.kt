@@ -98,7 +98,6 @@ fun CommitmentPasswordFeatureSettingsSection(
                     NavigationRoutes.PermissionsRequired(
                         GrantPermissionsCommand(
                             command = context.getString(R.string.rootCommand_grantDeviceAdminPermission),
-                            supportsShizuku = false
                         )
                     )
                 )

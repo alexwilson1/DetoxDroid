@@ -82,7 +82,6 @@ class NeedsWriteSecureSettingsPermission : NeedsPermissionsFeature {
             NavigationRoutes.PermissionsRequired(
                 GrantPermissionsCommand(
                     command = context.getString(R.string.rootCommand_grantWriteSecuritySettingsPermission),
-                    supportsShizuku = true
                 )
             )
         )

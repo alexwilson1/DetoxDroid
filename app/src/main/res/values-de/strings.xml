@@ -407,7 +407,7 @@
     <string name="ruleGroups_steps_featureSettings">Funktionseinstellungen</string>
     <string name="ruleGroups_steps_featureSettings_subtitle">Grau-Look, Sperrmodus, Scroll-Pausen. Für alle Gruppen gleich.</string>
     <string name="ruleGroups_steps_featureSettings_description">Gelten fürs ganze Handy, also für alle Gruppen gleich.</string>
-    <string name="ruleGroups_steps_featureSettings_lock">Mit Bildschirm sperren, einfrieren oder deaktivieren</string>
+    <string name="ruleGroups_steps_featureSettings_lock">Mit Bildschirm sperren oder deaktivieren</string>
     <string name="ruleGroups_steps_featureSettings_gray">Echte Graustufen oder Bildschirmfilter, und wie stark</string>
     <string name="ruleGroups_steps_featureSettings_scroll">Wie schnell eine Pause kommt und wie lange sie hält</string>
     <string name="ruleGroups_when_title">Wann aktiv</string>
@@ -491,8 +491,10 @@
     <string name="feature_grayscale_noEffects_noPermission">Schalte erst den Bildschirmfilter ein oder richte echte Graustufen ein.</string>
     <string name="feature_grayscale_systemGrayscale">Graustufen</string>
     <string name="feature_grayscale_systemGrayscale_description">Der Farbfilter des Systems, solange eine erfasste App offen ist. Kostet keinen Akku.</string>
+    <string name="feature_grayscale_setup">Echte Graustufen einrichten</string>
+    <string name="feature_grayscale_setup_description">Einmal per Computer, mit einem adb-Befehl.</string>
     <string name="feature_grayscale_screenFilter">Bildschirmfilter</string>
-    <string name="feature_grayscale_screenFilter_description">Zieht die Farbe ab und macht unscharf, ganz ohne Einrichtung. Echte Graustufen brauchen einmal einen Computer oder Shizuku.</string>
+    <string name="feature_grayscale_screenFilter_description">Zieht die Farbe ab und macht unscharf, ganz ohne Einrichtung. Echte Graustufen brauchen einmal einen Computer.</string>
     <string name="feature_grayscale_screenFilter_description_granted">Zusätzlich zu den echten Graustufen, falls dich Grau allein zu wenig stört.</string>
     <string name="feature_grayscale_screenFilter_intensity">Filterstärke</string>
     <string name="feature_grayscale_screenFilter_intensity_description">Wie weit er geht. Zu stark, und Text wird schwer lesbar.</string>
@@ -617,10 +619,6 @@
     <string name="feature_disableApps_operationMode">Was eine Sperre macht</string>
     <string name="feature_disableApps_operationMode_block">Sperren</string>
     <string name="feature_disableApps_operationMode_block_description">Ein Bildschirm vor der App, mit Weg zurück</string>
-    <string name="feature_disableApps_operationMode_suspend">Einfrieren</string>
-    <string name="feature_disableApps_operationMode_suspend_needsShizuku">Zum Einfrieren von Apps muss Shizuku laufen.</string>
-    <string name="feature_disableApps_operationMode_suspend_description">Im Launcher ausgegraut, startet nicht</string>
-    <string name="feature_disableApps_operationMode_suspend_requirement">Braucht Shizuku</string>
     <string name="feature_disableApps_operationMode_deactivate">Deaktivieren</string>
     <string name="feature_disableApps_operationMode_deactivate_description">Weg aus dem Launcher, Benachrichtigungen auch</string>
     <string name="feature_disableApps_operationMode_deactivate_requirement">Braucht Device-Owner-Rechte, die die meisten Handys nicht hergeben</string>
@@ -918,8 +916,7 @@
     <string name="onboarding_permissions_notifications_description">Status und Erinnerungen, während eine Detox-Funktion läuft.</string>
     <string name="onboarding_permissions_secureSettings">Graustufen-Berechtigung</string>
     <string name="onboarding_permissions_secureSettings_description">Eine spezielle Berechtigung, mit der DetoxDroid die Farbfilter des Systems steuern darf.</string>
-    <string name="onboarding_permissions_secureSettings_oneTap">Tippe zum Erteilen. Shizuku wurde auf deinem Handy erkannt.</string>
-    <string name="onboarding_permissions_secureSettings_later">Tippe für eine geführte Einrichtung. Oder lass es erst mal, wir erinnern dich auf dem Startbildschirm.</string>
+    <string name="onboarding_permissions_secureSettings_later">Tippe, um zu sehen, wie du sie per Computer erteilst. Oder lass es, wir erinnern dich auf der Startseite.</string>
     <string name="onboarding_permissions_accessibility">Bedienungshilfe</string>
     <string name="onboarding_permissions_accessibility_description">Das Herzstück von DetoxDroid: Die Bedienungshilfe erkennt, welche App gerade offen ist, und setzt deine Regeln um. Dabei verlassen keine Daten dein Gerät.</string>
     <string name="onboarding_permissions_accessibility_auto">Tippe, um sie automatisch zu aktivieren.</string>
@@ -942,39 +939,11 @@
     <string name="onboarding_done_summary_permissionsHint">Erteile die fehlenden Berechtigungen, um das anzuschalten. Später geht auch, wir erinnern dich auf dem Startbildschirm.</string>
     <!-- endregion -->
 
-    <!-- region Shizuku Setup Wizard -->
-    <string name="shizukuSetup_title">Graustufen einrichten</string>
-    <string name="shizukuSetup_intro">Graustufen brauchen einmalig eine Sonderberechtigung. Ohne Computer geht das am einfachsten mit Shizuku, einer kostenlosen Helfer-App. Dauert etwa fünf Minuten, und die Berechtigung übersteht auch Neustarts.</string>
-    <string name="shizukuSetup_step1_title">Shizuku installieren</string>
-    <string name="shizukuSetup_step1_description">Hol dir die kostenlose Shizuku-App bei Google Play.</string>
-    <string name="shizukuSetup_step1_go">Play Store öffnen</string>
-    <string name="shizukuSetup_step2_title">Shizuku-Dienst starten</string>
-    <string name="shizukuSetup_step2_description">Öffne Shizuku und folge „Über Wireless-Debugging starten“. Sind die Entwickleroptionen noch nicht aktiv: Suche in den Handy-Einstellungen die „Build-Nummer“ (meist unter „Über das Telefon“) und tippe sie sieben Mal an, aktiviere dann „Wireless-Debugging“ in den Entwickleroptionen. Durch die Kopplung führt dich Shizuku.</string>
-    <string name="shizukuSetup_step2_openShizuku">Shizuku öffnen</string>
-    <string name="shizukuSetup_step2_openDeveloperSettings">Entwickleroptionen</string>
-    <string name="shizukuSetup_step2_rebootHint">Nach jedem Neustart musst du Shizuku wieder starten. Die erteilte Berechtigung bleibt aber.</string>
-    <string name="shizukuSetup_step3_title">DetoxDroid den Zugriff auf Shizuku erlauben</string>
-    <string name="shizukuSetup_step3_description">Shizuku fragt dich in einem Dialog um Bestätigung.</string>
-    <string name="shizukuSetup_step3_go">Zugriff anfragen</string>
-    <string name="shizukuSetup_step4_title">Graustufen-Berechtigung erteilen</string>
-    <string name="shizukuSetup_step4_description">Ein Fingertipp, und DetoxDroid erteilt sich die Farbfilter-Berechtigung über Shizuku selbst.</string>
-    <string name="shizukuSetup_completed_title">Fertig!</string>
-    <string name="shizukuSetup_completed_message">Die Berechtigung steht, die Graustufen sind bereit. Falls sie seit deiner Einrichtung gewartet haben, laufen sie jetzt.</string>
-    <string name="shizukuSetup_suspend_title">Shizuku einrichten</string>
-    <string name="shizukuSetup_suspend_intro">Apps einfrieren geht nur über Shizuku, eine kostenlose Helfer-App. Die Einrichtung dauert etwa fünf Minuten. Ein Haken: Shizuku muss laufen, damit eine Sperre eine App einfrieren kann, und nach jedem Neustart ist es erst mal aus.</string>
-    <string name="shizukuSetup_suspend_step2_rebootHint">Nach jedem Neustart musst du Shizuku wieder starten. Bis dahin greift bei gesperrten Apps stattdessen „Sperren“, also der Bildschirm davor.</string>
-    <string name="shizukuSetup_suspend_completed_message">Shizuku läuft und DetoxDroid darf es nutzen. Geh zurück und wähle „Einfrieren“.</string>
-    <!-- endregion -->
-
     <!-- region Elevated Permissions -->
     <string name="noPermissions_title">Berechtigungen erforderlich</string>
     <string name="noPermissions_message">Für diese Funktion brauchst du erweiterte Berechtigungen. Die erteilst du einmalig von einem Computer aus per ADB:</string>
     <string name="noPermissions_command">adb shell \"%s\"</string>
     <string name="noPermissions_visitGitHub">Die Einrichtungsschritte findest du auf <annotation type="GITHUB">GitHub</annotation>.</string>
-    <string name="noPermissions_shizuku">Shizuku ist verfügbar. Du kannst die Berechtigungen darüber erteilen.</string>
-    <string name="noPermissions_shizuku_go">Per Shizuku erteilen</string>
-    <string name="noPermissions_shizukuWizard">Kein Computer zur Hand? Richte Shizuku Schritt für Schritt direkt auf diesem Handy ein.</string>
-    <string name="noPermissions_shizukuWizard_go">Geführte Einrichtung</string>
     <!-- endregion -->
 
     <!-- region Premium -->

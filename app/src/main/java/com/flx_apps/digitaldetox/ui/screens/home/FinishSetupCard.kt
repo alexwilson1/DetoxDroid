@@ -26,13 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.flx_apps.digitaldetox.R
+import com.flx_apps.digitaldetox.feature_types.NeedsWriteSecureSettingsPermission
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeatureId
 import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.rules.Rules
 import com.flx_apps.digitaldetox.rules.Step
 import com.flx_apps.digitaldetox.ui.screens.nav_host.NavViewModel
 import com.flx_apps.digitaldetox.ui.screens.nav_host.NavigationRoutes
-import com.flx_apps.digitaldetox.ui.screens.shizuku_setup.ShizukuSetupGoal
 import com.flx_apps.digitaldetox.util.NavigationUtil
 import com.flx_apps.digitaldetox.util.hasWriteSecureSettings
 import com.flx_apps.digitaldetox.util.observeAsState
@@ -98,9 +98,9 @@ fun FinishSetupCard(navViewModel: NavViewModel = NavViewModel.navViewModel()) {
                     waitsForGray && canWriteSecureSettings ->
                         navViewModel.openRoute(NavigationRoutes.ManageFeature(GrayscaleAppsFeatureId))
 
-                    waitsForGray -> navViewModel.openRoute(
-                        NavigationRoutes.ShizukuSetup(ShizukuSetupGoal.GRAYSCALE)
-                    )
+                    waitsForGray ->
+                        NeedsWriteSecureSettingsPermission().requestPermissions(context, navViewModel)
+
                     else -> NavigationUtil.openOverlayPermissionsSettings(context)
                 }
             }) {

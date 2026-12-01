@@ -14,11 +14,8 @@ import timber.log.Timber
  * the recent-apps list after the user chose to leave it. Everything here is strictly
  * fire-and-forget: no method throws, and if no mechanism is available the call is a no-op.
  *
- * Mechanisms, in order:
- * 1. Shizuku shell command `am force-stop` — actually kills the app and removes its task from
- *    recents. Only attempted when Shizuku permission is already granted (no dialog).
- * 2. [ActivityManager.killBackgroundProcesses] — only kills background processes and does not
- *    touch recents; a no-op for other packages since Android 14, but harmless.
+ * It goes through [ActivityManager.killBackgroundProcesses], which only kills background processes
+ * and does not touch recents; a no-op for other packages since Android 14, but harmless.
  */
 object ForceStopUtil {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -29,21 +26,12 @@ object ForceStopUtil {
      */
     fun tryForceStop(context: Context, packageName: String) {
         val appContext = context.applicationContext
-        if (!ShizukuUtils.isSafePackageName(packageName) || packageName == appContext.packageName) {
+        if (packageName == appContext.packageName) {
             Timber.d("Skipping force-stop for %s", packageName)
             return
         }
         scope.launch {
-            runCatching {
-                if (ShizukuUtils.canExecuteCommandsSilently()) {
-                    ShizukuUtils.executeCommand("am force-stop $packageName") { success, output ->
-                        Timber.i("Shizuku force-stop of %s: success=%b %s", packageName, success, output)
-                        if (!success) killBackgroundProcesses(appContext, packageName)
-                    }
-                } else {
-                    killBackgroundProcesses(appContext, packageName)
-                }
-            }.onFailure { Timber.w(it, "Force-stop of %s failed", packageName) }
+            runCatching { killBackgroundProcesses(appContext, packageName) }.onFailure { Timber.w(it, "Force-stop of %s failed", packageName) }
         }
     }
 

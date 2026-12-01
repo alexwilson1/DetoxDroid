@@ -61,15 +61,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.flx_apps.digitaldetox.R
-import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
+import com.flx_apps.digitaldetox.feature_types.NeedsWriteSecureSettingsPermission
 import com.flx_apps.digitaldetox.features.MaxScreenFilterBlurDp
 import com.flx_apps.digitaldetox.features.MinScreenFilterIntensity
 import com.flx_apps.digitaldetox.features.ScreenFilterEffects
 import com.flx_apps.digitaldetox.system_integration.ScreenFilterOverlay
 import com.flx_apps.digitaldetox.ui.screens.feature.FeatureViewModel
 import com.flx_apps.digitaldetox.ui.screens.nav_host.NavViewModel
-import com.flx_apps.digitaldetox.ui.screens.nav_host.NavigationRoutes
-import com.flx_apps.digitaldetox.ui.screens.shizuku_setup.ShizukuSetupGoal
 import com.flx_apps.digitaldetox.ui.theme.isAppInDarkTheme
 import com.flx_apps.digitaldetox.ui.widgets.AdvancedSettings
 import com.flx_apps.digitaldetox.ui.widgets.OptionsRow
@@ -89,7 +87,7 @@ import kotlin.math.roundToInt
 fun GrayscaleAppsFeatureSettingsSection(
     viewModel: GrayscaleAppsFeatureSettingsViewModel = viewModel()
 ) {
-    // The Shizuku wizard lives on this screen and comes back to it, and granting
+    // Granting
     // WRITE_SECURE_SETTINGS moves the screen filter from "on" to "off" under the AUTO rule. Nothing
     // re-reads that on its own, so the view model would keep showing a filter that stopped running.
     val lifecycleState = LocalLifecycleOwner.current.lifecycle.observeAsState().value
@@ -98,7 +96,7 @@ fun GrayscaleAppsFeatureSettingsSection(
         if (lifecycleState == Lifecycle.Event.ON_RESUME) viewModel.refreshFromFeature(context)
     }
     // grayscale and extra dim are secure settings, so without the permission they can only be
-    // offered as something to set up (see the Shizuku tile), not as something to switch
+    // offered as something to set up (see the setup tile), not as something to switch
     val canWriteSecureSettings = hasWriteSecureSettingsPermission()
     val systemGrayscale = viewModel.systemGrayscale.collectAsState().value
     val screenFilterEnabled = viewModel.screenFilterEnabled.collectAsState().value
@@ -131,7 +129,7 @@ fun GrayscaleAppsFeatureSettingsSection(
         )
     }
     SettingsGroup {
-        ShizukuWizardTile()
+        GrayscaleSetupTile()
         if (canWriteSecureSettings) SystemGrayscaleTile()
         ScreenFilterTile()
     }
@@ -151,7 +149,7 @@ fun GrayscaleAppsFeatureSettingsSection(
 
 /**
  * Whether DetoxDroid may write secure settings, re-checked whenever the screen comes back so a
- * permission granted in the meantime (Shizuku wizard, adb) is picked up without a restart.
+ * permission granted in the meantime (adb) is picked up without a restart.
  */
 @Composable
 private fun hasWriteSecureSettingsPermission(): Boolean {
@@ -314,17 +312,17 @@ private fun effectiveScreenFilterEffects(effects: ScreenFilterEffects): ScreenFi
     if (ScreenFilterOverlay.isBlurAvailable()) effects else ScreenFilterEffects.SHADE
 
 /**
- * Entry into the guided Shizuku wizard, shown only while the WRITE_SECURE_SETTINGS permission is
- * missing — so the computer-free setup path is discoverable right where the feature lives, not
- * only from onboarding. Clickable even when settings are locked: granting a permission only makes
+ * Leads to how to grant WRITE_SECURE_SETTINGS, shown only while the permission is missing, so the
+ * setup is discoverable right where the feature lives, not only from onboarding. Clickable even when settings are locked: granting a permission only makes
  * the feature work, it loosens nothing.
  */
 @Composable
-private fun ShizukuWizardTile(navViewModel: NavViewModel = NavViewModel.navViewModel()) {
+private fun GrayscaleSetupTile(navViewModel: NavViewModel = NavViewModel.navViewModel()) {
     if (hasWriteSecureSettingsPermission()) return
+    val context = LocalContext.current
     SimpleListTile(
-        titleText = stringResource(id = R.string.noPermissions_shizukuWizard_go),
-        subtitleText = stringResource(id = R.string.noPermissions_shizukuWizard),
+        titleText = stringResource(id = R.string.feature_grayscale_setup),
+        subtitleText = stringResource(id = R.string.feature_grayscale_setup_description),
         leadingIcon = Icons.Default.AutoFixHigh,
         trailing = {
             Icon(
@@ -333,7 +331,9 @@ private fun ShizukuWizardTile(navViewModel: NavViewModel = NavViewModel.navViewM
             )
         },
         allowClickWhenLocked = true,
-        onClick = { navViewModel.openRoute(NavigationRoutes.ShizukuSetup(ShizukuSetupGoal.GRAYSCALE)) })
+        onClick = {
+            NeedsWriteSecureSettingsPermission().requestPermissions(context, navViewModel)
+        })
 }
 
 /**

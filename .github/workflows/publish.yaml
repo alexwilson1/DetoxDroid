@@ -12,6 +12,10 @@ on:
         type: boolean
         default: false
 
+# the release pushes its version bump and tag, and creates the GitHub release
+permissions:
+  contents: write
+
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
@@ -63,6 +67,8 @@ jobs:
 
       - name: Determine version bump
         id: version
+        env:
+          FORCE_BUMP: ${{ github.event.inputs.force-bump }}
         run: |
           # Get the latest tag
           latest_tag=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
@@ -77,8 +83,8 @@ jobs:
           bump_type="patch"  # Default to patch
           
           # Check for force bump input
-          if [ -n "${{ github.event.inputs.force-bump }}" ]; then
-            bump_type="${{ github.event.inputs.force-bump }}"
+          if [ -n "$FORCE_BUMP" ]; then
+            bump_type="$FORCE_BUMP"
           else
             # Get conventional commit lines from subjects + bodies since last tag
             conventional_lines=$(
@@ -275,11 +281,10 @@ jobs:
           print(f'{length(text)} characters\n---\n{text}')
           PY
 
-      # Only the `foss` flavor is built here: the `googlePlay` flavor needs the gitignored private
-      # overlay (app/googlePlay.gradle.kts + app/src/googlePlay/) and is released separately via
-      # the Play Console.
       - name: Decode Keystore
-        run: echo "${{ secrets.SIGNING_KEY }}" | base64 --decode > release.keystore
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: printf '%s' "$SIGNING_KEY" | base64 --decode > release.keystore
 
       - name: Build and Sign Release APK
         run: ./gradlew assembleFossRelease
@@ -288,6 +293,10 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f release.keystore
 
       - name: Rename signed APK
         run: |
@@ -305,27 +314,9 @@ jobs:
           git push
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
-        with:
-          tag_name: v${{ env.NEW_VERSION }}
-          name: Release v${{ env.NEW_VERSION }}
-          body_path: ${{ runner.temp }}/release-notes.md
-          files: ./app-v${{ env.NEW_VERSION }}.apk
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      # Lets a downstream build pick the release up on its own. Skipped when no hook is
-      # configured, so forks and clones are unaffected.
-      - name: Notify the release hook
-        env:
-          HOOK_URL: ${{ secrets.RELEASE_HOOK_URL }}
-          HOOK_TOKEN: ${{ secrets.RELEASE_HOOK_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -z "$HOOK_URL" ]; then
-            echo "No release hook configured, skipping."
-            exit 0
-          fi
-          curl -fsS -X POST "$HOOK_URL" \
-            -H "Authorization: Bearer $HOOK_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -d "{\"event_type\":\"release-published\",\"client_payload\":{\"tag\":\"v$NEW_VERSION\"}}"
+          gh release create "v$NEW_VERSION" "./app-v$NEW_VERSION.apk" \
+            --title "Release v$NEW_VERSION" \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

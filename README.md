@@ -59,7 +59,7 @@ You can still take intentional pauses when you need them.
 
 ## Installation
 
-Install the APK from [Releases](https://github.com/flxapps/DetoxDroid/releases/) and grant the
+Install the APK from [Releases](https://github.com/alexwilson1/DetoxDroid/releases/) and grant the
 accessibility service when the app asks. That is the whole setup, and every feature runs: where the
 system color filter is out of reach, DetoxDroid draws its own screen filter that washes the color
 out of distracting apps and blurs them (Android 12+, and the system drops the blur while battery
@@ -72,12 +72,7 @@ there is no permission dialog for it. Grant it once and the overlay is replaced 
 plus Extra Dim, which takes the screen below its normal minimum brightness. Grayscale, Extra Dim and
 the screen filter are separate switches, so you can also run the overlay on top of the real thing.
 
-Two ways to grant it:
-
-**Shizuku, no computer involved.** The app ships a step-by-step wizard for this. It takes about five
-minutes, and Shizuku has to be restarted after every reboot (the permission itself stays).
-
-**From a computer:**
+To grant it from a computer:
 
 1. [Enable developer mode and USB debugging](https://www.youtube.com/watch?v=0usgePpr8_Y):
     1. Go to Android Settings → About Phone
@@ -85,15 +80,9 @@ minutes, and Shizuku has to be restarted after every reboot (the permission itse
     3. Open Android Settings → Developer Options and enable USB debugging  
        (Some devices also require **USB debugging (Security Settings)** for `pm` commands. Some Xiaomi devices require a Mi account sign-in.)
     4. Connect your phone to your computer
-2. [Download, unzip, and run the installation script](https://downgit.github.io/#/home?url=https://github.com/flxapps/DetoxDroid/tree/master/install) for your OS
-    - If you are on Windows, you should be able to run `install_windows.bat` by simply double-clicking the file.
-    - On Mac/Linux, run `bash install_<os-name>.sh`
-    - If your phone asks to allow USB debugging for your computer, tap **Allow**
+2. Grant the permission with [adb](https://developer.android.com/tools/adb):
+   `adb shell pm grant com.flx_apps.digitaldetox android.permission.WRITE_SECURE_SETTINGS`
 3. Optionally, disable USB debugging again.
-
-If the script does not work, or you would rather see what it does, there are
-[manual installation steps](https://github.com/flxapps/DetoxDroid/wiki/Manual-Installation) in the
-wiki.
 
 ## Support
 If DetoxDroid helps you, you can support development:

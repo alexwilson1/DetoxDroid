@@ -12,7 +12,6 @@ import androidx.work.WorkerParameters
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.MainActivity
 import com.flx_apps.digitaldetox.R
-import com.flx_apps.digitaldetox.features.DisableAppsFeature
 import com.flx_apps.digitaldetox.features.FeaturesProvider
 import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
 import com.flx_apps.digitaldetox.system_integration.AccessibilityServiceController
@@ -40,11 +39,6 @@ class ServiceWatchdogWorker @AssistedInject constructor(
         val shouldRun = AccessibilityServiceController.isEnabledInSettings(appContext)
         val isBound = DetoxDroidAccessibilityService.instance != null
 
-        // A suspended app stays suspended until something lifts it, and the attempt that should
-        // have done so fails silently when Shizuku is not running. This is the retry.
-        runCatching { DisableAppsFeature.releaseSuspendedAppsIfEntitled() }
-            .onFailure { Timber.w(it, "ServiceWatchdogWorker: could not release suspended apps") }
-
         if (!shouldRun) {
             // DetoxDroid is off. Anything it was holding in the system's display settings has to go
             // back: the accessibility service is the only thing that would undo it, and it is not
@@ -69,7 +63,7 @@ class ServiceWatchdogWorker @AssistedInject constructor(
 
         Timber.w("ServiceWatchdogWorker: service enabled in settings but not bound")
 
-        // Try a silent repair if we can write secure settings (adb / Shizuku granted the app
+        // Try a silent repair if we can write secure settings (adb granted the app
         // WRITE_SECURE_SETTINGS). activate() is idempotent and harmless when already enabled.
         if (appContext.hasWriteSecureSettings()) {
             runCatching { AccessibilityServiceController.activate(appContext) }

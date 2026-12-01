@@ -16,9 +16,7 @@ import com.flx_apps.digitaldetox.util.BatteryOptimizationHelper
 import com.flx_apps.digitaldetox.util.DistractingAppsHeuristic
 import com.flx_apps.digitaldetox.util.RankedApps
 import com.flx_apps.digitaldetox.util.NotificationHelper
-import com.flx_apps.digitaldetox.util.ShizukuUtils
 import com.flx_apps.digitaldetox.util.UsageAccessUtil
-import com.flx_apps.digitaldetox.util.PrivilegedShell
 import com.flx_apps.digitaldetox.util.hasWriteSecureSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -212,14 +210,8 @@ class OnboardingViewModel @Inject constructor(
             DetoxDroidAccessibilityService.state.value != DetoxDroidState.Inactive
         )
 
-    /** True when WRITE_SECURE_SETTINGS can be granted right here via Shizuku. */
-    private val _canOneTapGrant = MutableStateFlow(false)
-    val canOneTapGrant: StateFlow<Boolean> = _canOneTapGrant
-
     /**
      * Re-checks all permission states, e.g. when the user returns from the system settings.
-     * Shizuku availability is cheap and can change while the user hops to the wizard and back, so
-     * it is probed every time.
      */
     fun refreshPermissionStates() {
         refreshUsageAccess()
@@ -228,19 +220,6 @@ class OnboardingViewModel @Inject constructor(
         _writeSecureSettingsGranted.value = application.hasWriteSecureSettings()
         _batteryOptimizationIgnored.value =
             BatteryOptimizationHelper.isIgnoringBatteryOptimizations(application)
-        viewModelScope.launch(Dispatchers.IO) {
-            _canOneTapGrant.value = ShizukuUtils.isShizukuAvailable()
-        }
-    }
-
-    /**
-     * Grants WRITE_SECURE_SETTINGS through Shizuku, which may
-     * first pop its own permission dialog; [ShizukuUtils.executeCommand] retries after the grant.
-     */
-    fun grantWriteSecureSettings() {
-        viewModelScope.launch(Dispatchers.IO) {
-            PrivilegedShell.grantWriteSecureSettings(application) { refreshPermissionStates() }
-        }
     }
 
     /**

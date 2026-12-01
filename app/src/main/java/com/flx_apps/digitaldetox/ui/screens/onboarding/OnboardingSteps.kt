@@ -61,9 +61,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import com.flx_apps.digitaldetox.R
+import com.flx_apps.digitaldetox.feature_types.NeedsWriteSecureSettingsPermission
 import com.flx_apps.digitaldetox.ui.screens.nav_host.NavViewModel
-import com.flx_apps.digitaldetox.ui.screens.nav_host.NavigationRoutes
-import com.flx_apps.digitaldetox.ui.screens.shizuku_setup.ShizukuSetupGoal
 import com.flx_apps.digitaldetox.ui.widgets.IconCard
 import com.flx_apps.digitaldetox.ui.widgets.NumberPickerDialog
 import com.flx_apps.digitaldetox.ui.widgets.rememberAccessibilityConsent
@@ -255,7 +254,6 @@ internal fun PermissionsStep(
     val notificationsGranted by viewModel.notificationsGranted.collectAsState()
     val writeSecureSettingsGranted by viewModel.writeSecureSettingsGranted.collectAsState()
     val accessibilityEnabled by viewModel.accessibilityEnabled.collectAsState()
-    val canOneTapGrant by viewModel.canOneTapGrant.collectAsState()
     val accessibilityConsent = rememberAccessibilityConsent()
 
     val activity = LocalActivity.current
@@ -297,18 +295,11 @@ internal fun PermissionsStep(
             PermissionTile(
                 icon = Icons.Default.InvertColors,
                 title = stringResource(id = R.string.onboarding_permissions_secureSettings),
-                description = stringResource(id = R.string.onboarding_permissions_secureSettings_description) + " " + when {
-                    writeSecureSettingsGranted -> ""
-                    canOneTapGrant -> stringResource(id = R.string.onboarding_permissions_secureSettings_oneTap)
-                    else -> stringResource(id = R.string.onboarding_permissions_secureSettings_later)
-                },
+                description = stringResource(id = R.string.onboarding_permissions_secureSettings_description) + " " +
+                        if (writeSecureSettingsGranted) "" else stringResource(id = R.string.onboarding_permissions_secureSettings_later),
                 granted = writeSecureSettingsGranted,
                 onClick = {
-                    if (canOneTapGrant) {
-                        viewModel.grantWriteSecureSettings()
-                    } else {
-                        navViewModel.openRoute(NavigationRoutes.ShizukuSetup(ShizukuSetupGoal.GRAYSCALE))
-                    }
+                    NeedsWriteSecureSettingsPermission().requestPermissions(context, navViewModel)
                 })
         }
         PermissionTile(

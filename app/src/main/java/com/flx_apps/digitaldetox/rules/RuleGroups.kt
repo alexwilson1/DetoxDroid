@@ -2,6 +2,7 @@ package com.flx_apps.digitaldetox.rules
 
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.flx_apps.digitaldetox.bypass.GroupChanges
 import com.flx_apps.digitaldetox.data.DataStore
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.data.removeKeysWithPrefix
@@ -113,6 +114,7 @@ object RuleGroups {
     fun onChanged() {
         groups.forEach { it.normalize() }
         _changes.update { it + 1 }
+        GroupChanges.onChanged()
         Rules.onGroupsChanged()
     }
 

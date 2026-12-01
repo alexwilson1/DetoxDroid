@@ -3,7 +3,6 @@ package com.flx_apps.digitaldetox.widgets.trends
 import android.content.Context
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.bypass.BypassSummary
-import com.flx_apps.digitaldetox.bypass.BypassType
 import com.flx_apps.digitaldetox.data.repository.UsageSource
 import com.flx_apps.digitaldetox.system_integration.UsageStatsProvider
 import com.flx_apps.digitaldetox.system_integration.UsageStatsSnapshotEntryPoint
@@ -115,7 +114,7 @@ data class TrendsSummary(
                 dayMs = (0 until DAYS).map { days[first.plusDays(it.toLong())] },
                 bypasses = BypassLog.dao(context).getStartedBetween(now - HOURS * HOUR_MS, now + 1)
                     .count { event ->
-                        BypassSummary.typeOf(event).let { it != null && it != BypassType.GROUP_OFF }
+                        BypassSummary.typeOf(event).let { it != null && !it.isGroupChange }
                     }
             )
         }

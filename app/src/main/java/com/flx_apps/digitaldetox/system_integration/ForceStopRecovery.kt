@@ -1,5 +1,6 @@
 package com.flx_apps.digitaldetox.system_integration
 
+import com.flx_apps.digitaldetox.bypass.BypassLog
 import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
@@ -51,6 +52,7 @@ object ForceStopRecovery {
     fun onAppStart(context: Context) {
         logPreviousExit(context)
         if (!wasForceStopped(context)) return
+        BypassLog.onForceStopped(since = previousExitAt(context) ?: System.currentTimeMillis())
         Timber.w("ForceStopRecovery: the accessibility service was switched off by a force stop")
         if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) !=
             PackageManager.PERMISSION_GRANTED
@@ -62,6 +64,16 @@ object ForceStopRecovery {
             "ForceStopRecovery: re-enabled=%b",
             AccessibilityServiceController.isEnabledInSettings(context)
         )
+    }
+
+    /** When the previous main process ended, where the system tells. */
+    private fun previousExitAt(context: Context): Long? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        return runCatching {
+            context.getSystemService(ActivityManager::class.java)
+                .getHistoricalProcessExitReasons(null, 0, 0)
+                .firstOrNull { it.processName == context.packageName }?.timestamp
+        }.getOrNull()
     }
 
     /**

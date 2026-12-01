@@ -316,8 +316,10 @@ object GrayscaleAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
         if (ignoreNonFullScreenApps && !accessibilityEvent.isFullScreen) {
             // we are not in full screen mode, so we do not want to interfere with the app
             Timber.d("grayscale: $packageName skipped, window is not full screen")
+            skippedForNotFullScreen = true
             return
         }
+        skippedForNotFullScreen = false
         // the effects should be on while a group has the app in front gray: from the start, or
         // once its budget has reached the gray threshold. Under a brake every app is gray, the
         // home screen included, whatever the groups say.
@@ -583,6 +585,30 @@ object GrayscaleAppsFeature : Feature(), OnAppOpenedSubscriptionFeature,
                 else -> intensity * MaxScreenFilterBlurDp
             }
         )
+    }
+
+    /** Whether the window that came to the front last was left alone, see [ignoreNonFullScreenApps]. */
+    var skippedForNotFullScreen = false
+        private set
+
+    /** Whether the system's filter was on when this was last known, in this process or before. */
+    val isFilterLeftOn: Boolean get() = isDaltonizerApplied
+
+    /** Whether the screen really is gray right now, as opposed to meant to be. */
+    fun isScreenGray(): Boolean {
+        if (!areEffectsActive) return false
+        val context = DetoxDroidApplication.appContext
+        if (isScreenFilterEnabled(context)) return true
+        if (!isDaltonizerApplied) return false
+        return getSecureInt(context.contentResolver, DISPLAY_DALTONIZER_ENABLED, 1) == 1 &&
+                getSecureInt(context.contentResolver, DISPLAY_DALTONIZER, 0) == 0
+    }
+
+    /** Whether anything that turns the screen gray is switched on and allowed. */
+    fun hasEffects(): Boolean {
+        val context = DetoxDroidApplication.appContext
+        return isScreenFilterEnabled(context) ||
+                (systemGrayscale && writeSecureSettingsPermission.hasPermissions(context))
     }
 
     // region NeedsPermissionsFeature

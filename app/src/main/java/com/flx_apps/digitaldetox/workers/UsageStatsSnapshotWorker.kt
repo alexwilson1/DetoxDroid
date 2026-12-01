@@ -27,7 +27,8 @@ class UsageStatsSnapshotWorker @AssistedInject constructor(
             repository.snapshotToday()
             val cutoff = LocalDate.now().minusMonths(UsageStatsRepository.HISTORY_RETENTION_MONTHS)
             val pruned = repository.pruneOlderThan(cutoff) +
-                    bypassEventDao.deleteOlderThan(cutoff.startOfDayMillis(ZoneId.systemDefault()))
+                    bypassEventDao.deleteOlderThan(cutoff.startOfDayMillis(ZoneId.systemDefault())) +
+                    bypassEventDao.deleteColorTimesBefore(cutoff)
             Timber.d("Usage stats snapshot taken, pruned $pruned old records")
             Result.success()
         } catch (e: Exception) {

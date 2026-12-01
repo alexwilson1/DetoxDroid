@@ -20,16 +20,32 @@ enum class BypassType {
     /** DetoxDroid switched off. */
     STOP,
 
+    /** DetoxDroid force-stopped, or stopped by the phone, which looks the same. */
+    FORCE_STOP,
+
     /** A group switched off. */
-    GROUP_OFF;
+    GROUP_OFF,
+
+    /** A group's settings made looser. */
+    GROUP_LOOSENED,
+
+    /** A group deleted. */
+    GROUP_DELETED;
 
     val isPause: Boolean get() = this == PAUSE_HOME || this == PAUSE_QUICK
+
+    /** Whether DetoxDroid was off, so that only the system knows the apps in front. */
+    val isOff: Boolean get() = this == STOP || this == FORCE_STOP
+
+    /** Whether it changed the rules, which has no length that could be added to the others. */
+    val isGroupChange: Boolean
+        get() = this == GROUP_OFF || this == GROUP_LOOSENED || this == GROUP_DELETED
 
     /** Whether it lets one app through, so that only the time in that app counts. */
     val isForOneApp: Boolean get() = this == WAIT_OPENED || this == SCROLL_GRACE
 
     /** Whether it goes on across restarts of DetoxDroid. */
-    val survivesRestart: Boolean get() = this == STOP || this == GROUP_OFF
+    val survivesRestart: Boolean get() = isOff || isGroupChange
 }
 
 /** How a bypass ended. */
@@ -99,14 +115,14 @@ class BypassRecorder(private val save: suspend (BypassEvent) -> Unit) {
      */
     suspend fun start(
         type: BypassType, now: Long, key: String? = null, subject: String? = null,
-        plannedEndAt: Long? = null
+        plannedEndAt: Long? = null, detail: String? = null
     ) {
         settle(now)
         if (type.isPause) end(BypassEnd.EXPIRED, now) { t, _ -> t.isPause }
         if (open.any { it.type == type && it.key == key }) return
         val event = BypassEvent(
             id = UUID.randomUUID().toString(), type = type.name, startedAt = now,
-            plannedEndAt = plannedEndAt, subject = subject
+            plannedEndAt = plannedEndAt, subject = subject, detail = detail
         )
         open += Open(event, type, key)
         save(event)

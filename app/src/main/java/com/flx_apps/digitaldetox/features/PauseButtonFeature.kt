@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.flx_apps.digitaldetox.bypass.ColorTimeTracker
 import com.flx_apps.digitaldetox.bypass.BypassType
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.bypass.BypassEnd
@@ -222,6 +223,7 @@ object PauseButtonFeature : Feature(), LockableFeature {
         // a paused DetoxDroid sees no app switches that could end a budget's session later
         Rules.onNothingInFront()
         DetoxDroidAccessibilityService.updateState()
+        ColorTimeTracker.look()
     }
 
     /** Ends the pause. [reason] is for the bypass log. */

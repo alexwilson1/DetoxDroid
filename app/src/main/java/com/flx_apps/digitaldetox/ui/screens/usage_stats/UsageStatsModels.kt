@@ -1,5 +1,6 @@
 package com.flx_apps.digitaldetox.ui.screens.usage_stats
 
+import com.flx_apps.digitaldetox.data.ColorTime
 import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.rules.GroupId
 import com.flx_apps.digitaldetox.rules.Step
@@ -118,5 +119,7 @@ data class UsageStatsUiState(
     /** How the rules were got past in the period. */
     val bypasses: BypassSummary = BypassSummary(),
     /** The apps of [bypasses] by name. */
-    val bypassAppLabels: Map<String, String> = emptyMap()
+    val bypassAppLabels: Map<String, String> = emptyMap(),
+    /** Why the apps that a group turns gray were gray or in color in the period. */
+    val colorTimes: List<ColorTime> = emptyList()
 )

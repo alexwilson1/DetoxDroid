@@ -26,7 +26,12 @@ data class BypassEvent(
     val subject: String? = null,
     val lastSeenAt: Long = startedAt,
     /** Milliseconds per app in front meanwhile, as "package=ms" joined by ";". */
-    val apps: String = ""
+    val apps: String = "",
+    /**
+     * What got looser ([com.flx_apps.digitaldetox.bypass.Loosening]), a deleted group's name, or
+     * that the screen stayed gray while DetoxDroid was off.
+     */
+    val detail: String? = null
 ) {
     val appTimes: Map<String, Long>
         get() = apps.split(';').mapNotNull { entry ->

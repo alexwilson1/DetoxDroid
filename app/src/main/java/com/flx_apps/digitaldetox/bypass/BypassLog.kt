@@ -1,6 +1,13 @@
 package com.flx_apps.digitaldetox.bypass
 
 import android.content.Context
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import com.flx_apps.digitaldetox.rules.RuleGroups
+import com.flx_apps.digitaldetox.features.GrayscaleAppsFeature
+import com.flx_apps.digitaldetox.rules.GroupId
+import com.flx_apps.digitaldetox.data.ColorTime
 import com.flx_apps.digitaldetox.data.BypassEvent
 import com.flx_apps.digitaldetox.data.BypassEventDao
 import com.flx_apps.digitaldetox.system_integration.UsageStatsProvider
@@ -37,6 +44,9 @@ object BypassLog {
     @Volatile
     private var initialized = false
 
+    /** For the queue's coroutine, once it runs. */
+    private lateinit var dao: BypassEventDao
+
     /** The stored bypasses, for reading where nothing can be injected. */
     fun dao(context: Context): BypassEventDao = EntryPointAccessors.fromApplication(
         context.applicationContext, BypassLogEntryPoint::class.java
@@ -53,10 +63,12 @@ object BypassLog {
             val dao = runCatching {
                 dao(appContext)
             }.onFailure { Timber.w(it, "Could not open the bypass log") }.getOrNull() ?: return@launch
+            this@BypassLog.dao = dao
             val recorder = BypassRecorder { event ->
+                val isOff = BypassSummary.typeOf(event)?.isOff == true
                 dao.upsert(
-                    if (event.type == BypassType.STOP.name && event.endedAt != null) {
-                        withSystemAppTimes(appContext, event, event.endedAt)
+                    if (isOff && event.endedAt != null) {
+                        withSystemAppTimes(appContext, dao, event, event.endedAt)
                     } else event
                 )
             }
@@ -70,11 +82,20 @@ object BypassLog {
     }
 
     /** While DetoxDroid is off only the system knows which apps were in front. */
-    private fun withSystemAppTimes(context: Context, event: BypassEvent, endedAt: Long): BypassEvent {
+    private suspend fun withSystemAppTimes(
+        context: Context, dao: BypassEventDao, event: BypassEvent, endedAt: Long
+    ): BypassEvent {
         if (!UsageAccessUtil.hasUsageAccess(context)) return event
         val times = runCatching {
             UsageStatsProvider.foregroundTimeByPackage(event.startedAt, endedAt)
         }.getOrDefault(emptyMap())
+        // the groups as they are now: which ones there were meanwhile is not known
+        val graying = RuleGroups.enabled().filter { it.grays }
+        val day = Instant.ofEpochMilli(event.startedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        times.filterKeys { app -> graying.any { it.appliesTo(app) } }.forEach { (app, ms) ->
+            val reason = event.detail ?: ColorReason.STOPPED.name
+            dao.addColorTime(ColorTime.of(day, app, reason, ms))
+        }
         return event.copy(apps = BypassEvent.encodeApps(times))
     }
 
@@ -105,20 +126,53 @@ object BypassLog {
             recorder.end(reason, now) { t, key -> t == type && (subject == null || key == subject) }
         }
 
-    fun onGroupSwitched(groupId: String, on: Boolean) = post { recorder, now ->
-        if (on) {
-            recorder.end(BypassEnd.SWITCHED_ON, now) { type, key ->
-                type == BypassType.GROUP_OFF && key == groupId
+    /** What [GroupChanges] finds. */
+    internal object GroupReport : GroupChanges.Report {
+        override fun switched(groupId: GroupId, on: Boolean) = post { recorder, now ->
+            if (on) {
+                recorder.end(BypassEnd.SWITCHED_ON, now) { type, key ->
+                    type == BypassType.GROUP_OFF && key == groupId
+                }
+            } else {
+                recorder.start(BypassType.GROUP_OFF, now, key = groupId, subject = groupId)
             }
-        } else {
-            recorder.start(BypassType.GROUP_OFF, now, key = groupId, subject = groupId)
         }
+
+        override fun deleted(group: GroupSnapshot, wasEnabled: Boolean) = post { recorder, now ->
+            recorder.end(BypassEnd.SUPERSEDED, now) { type, key ->
+                type == BypassType.GROUP_OFF && key == group.id
+            }
+            if (!wasEnabled) return@post
+            dao.upsert(
+                BypassEvent(
+                    id = "${group.id}_deleted", type = BypassType.GROUP_DELETED.name,
+                    startedAt = now, endedAt = now, subject = group.id, detail = group.name
+                )
+            )
+        }
+
+        override fun loosened(groupId: GroupId, editId: String, what: Set<Loosening>) =
+            post { _, now ->
+                if (what.isEmpty()) dao.delete(editId)
+                else dao.upsert(
+                    BypassEvent(
+                        id = editId, type = BypassType.GROUP_LOOSENED.name, startedAt = now,
+                        endedAt = now, subject = groupId, detail = what.joinToString(",") { it.name }
+                    )
+                )
+            }
     }
 
-    fun onGroupDeleted(groupId: String) = post { recorder, now ->
-        recorder.end(BypassEnd.SUPERSEDED, now) { type, key ->
-            type == BypassType.GROUP_OFF && key == groupId
-        }
+    /** DetoxDroid was force-stopped at [since] and has only just been started again. */
+    fun onForceStopped(since: Long) {
+        // the system's filter outlives DetoxDroid, so the apps stayed as gray as it left them
+        val detail = ColorReason.GRAY.name.takeIf { GrayscaleAppsFeature.isFilterLeftOn }
+        post { recorder, _ -> recorder.start(BypassType.FORCE_STOP, since, detail = detail) }
+    }
+
+    /** [app] was in front for [timeMs] while [reason] held. */
+    fun onColorTime(app: String, reason: ColorReason, timeMs: Long) = post { _, _ ->
+        dao.addColorTime(ColorTime.of(LocalDate.now(), app, reason.name, timeMs))
     }
 
     /**
@@ -131,7 +185,7 @@ object BypassLog {
     }
 
     fun onServiceStarted() = post { recorder, now ->
-        recorder.end(BypassEnd.SWITCHED_ON, now) { type, _ -> type == BypassType.STOP }
+        recorder.end(BypassEnd.SWITCHED_ON, now) { type, _ -> type.isOff }
     }
 
     /** [app] is in front, which the groups take for [subject]; null when nothing is. */

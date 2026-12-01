@@ -21,6 +21,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.flx_apps.digitaldetox.bypass.Loosening
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.bypass.BypassEnd
 import com.flx_apps.digitaldetox.bypass.BypassSummary
@@ -71,10 +72,14 @@ fun BypassCard(summary: BypassSummary, appLabels: Map<String, String>) {
         summary.byType.forEach {
             ValueRow(
                 stringResource(it.type.labelRes),
-                stringResource(R.string.bypass_byType_count, it.count, duration(it.durationMs))
+                if (it.type == BypassType.GROUP_LOOSENED || it.type == BypassType.GROUP_DELETED) {
+                    stringResource(R.string.bypass_byType_countOnly, it.count)
+                } else {
+                    stringResource(R.string.bypass_byType_count, it.count, duration(it.durationMs))
+                }
             )
         }
-        if (summary.byType.any { it.type == BypassType.GROUP_OFF }) {
+        if (summary.byType.any { it.type.isGroupChange }) {
             Secondary(stringResource(R.string.bypass_groupOff_note))
         }
 
@@ -121,7 +126,8 @@ private fun HistoryRow(event: BypassEvent, appLabels: Map<String, String>) {
     val startedAt = Instant.ofEpochMilli(event.startedAt).atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))
     val subject = when {
-        type == BypassType.GROUP_OFF -> event.subject?.let { RuleGroups.get(it)?.name }
+        type == BypassType.GROUP_DELETED -> event.detail
+        type.isGroupChange -> event.subject?.let { RuleGroups.get(it)?.name }
             ?: stringResource(R.string.bypass_deletedGroup)
 
         type.isForOneApp -> event.subject?.let { appLabels[it] ?: it }
@@ -129,6 +135,10 @@ private fun HistoryRow(event: BypassEvent, appLabels: Map<String, String>) {
 
         else -> null
     }
+    val isInstant = type == BypassType.GROUP_LOOSENED || type == BypassType.GROUP_DELETED
+    val loosened = event.detail?.takeIf { type == BypassType.GROUP_LOOSENED }?.split(',')
+        ?.mapNotNull { runCatching { Loosening.valueOf(it) }.getOrNull() }
+        ?.map { stringResource(it.labelRes) }?.joinToString()
     val planned = event.plannedEndAt?.let {
         stringResource(R.string.bypass_plannedFor, duration(it - event.startedAt))
     }
@@ -142,14 +152,17 @@ private fun HistoryRow(event: BypassEvent, appLabels: Map<String, String>) {
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
         ValueRow(
             listOfNotNull(stringResource(type.labelRes), subject).joinToString(": "),
-            duration(BypassSummary.durationMs(event, System.currentTimeMillis()))
+            if (isInstant) "" else duration(BypassSummary.durationMs(event, System.currentTimeMillis()))
         )
-        Secondary(listOfNotNull(startedAt, planned, end, topApp).joinToString(" · "))
+        Secondary(
+            listOfNotNull(startedAt, loosened, planned, end.takeUnless { isInstant }, topApp)
+                .joinToString(" · ")
+        )
     }
 }
 
 @Composable
-private fun ValueRow(label: String, value: String) {
+internal fun ValueRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
             label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)
@@ -163,7 +176,7 @@ private fun ValueRow(label: String, value: String) {
 }
 
 @Composable
-private fun Secondary(text: String) {
+internal fun Secondary(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,
@@ -172,7 +185,7 @@ private fun Secondary(text: String) {
 }
 
 @Composable
-private fun duration(ms: Long): String =
+internal fun duration(ms: Long): String =
     ms.milliseconds.toShortDurationString(LocalContext.current)
 
 @get:StringRes
@@ -183,7 +196,10 @@ private val BypassType.labelRes: Int
         BypassType.WAIT_OPENED -> R.string.bypass_type_waitOpened
         BypassType.SCROLL_GRACE -> R.string.bypass_type_scrollGrace
         BypassType.STOP -> R.string.bypass_type_stop
+        BypassType.FORCE_STOP -> R.string.bypass_type_forceStop
         BypassType.GROUP_OFF -> R.string.bypass_type_groupOff
+        BypassType.GROUP_LOOSENED -> R.string.bypass_type_groupLoosened
+        BypassType.GROUP_DELETED -> R.string.bypass_type_groupDeleted
     }
 
 @get:StringRes
@@ -197,4 +213,17 @@ private val BypassEnd.labelRes: Int
         BypassEnd.SWITCHED_ON -> R.string.bypass_end_switchedOn
         BypassEnd.SUPERSEDED -> R.string.bypass_end_superseded
         BypassEnd.INTERRUPTED -> R.string.bypass_end_interrupted
+    }
+
+@get:StringRes
+private val Loosening.labelRes: Int
+    get() = when (this) {
+        Loosening.BUDGET -> R.string.bypass_loosened_budget
+        Loosening.WAIT -> R.string.bypass_loosened_wait
+        Loosening.GRAY -> R.string.bypass_loosened_gray
+        Loosening.SCROLL_BREAK -> R.string.bypass_loosened_scrollBreak
+        Loosening.LOCK -> R.string.bypass_loosened_lock
+        Loosening.APPS -> R.string.bypass_loosened_apps
+        Loosening.WEBSITES -> R.string.bypass_loosened_websites
+        Loosening.SCHEDULE -> R.string.bypass_loosened_schedule
     }

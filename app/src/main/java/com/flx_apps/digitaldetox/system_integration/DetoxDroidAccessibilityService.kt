@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.flx_apps.digitaldetox.bypass.ColorTimeTracker
 import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.DetoxDroidApplication
 import com.flx_apps.digitaldetox.MainActivity
@@ -181,6 +182,12 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     fun foregroundFor(@Suppress("UNUSED_PARAMETER") feature: Feature): String =
         Rules.foreground?.subject ?: foregroundAppMonitor.currentPackage
+
+    /** The app whose window the user is in, read from the system rather than from events. */
+    fun activeWindowPackage(): String? = runCatching {
+        val root = rootInActiveWindow ?: return null
+        root.packageName?.toString().also { root.recycle() }
+    }.getOrNull()
 
     /** The page the browser in front shows, or null when no readable browser is in front. */
     private fun pageInFront(app: String): WebPage? =
@@ -556,6 +563,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         BypassLog.onForeground(packageName, foreground.subject)
         dispatchedSubject = foreground.subject
         dispatchToFeatures(foreground.subject, accessibilityEvent)
+        ColorTimeTracker.onForeground(packageName, foreground.page)
     }
 
     /** Hands [subject] to the active [OnAppOpenedSubscriptionFeature]s a pause does not suspend. */
@@ -583,6 +591,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         } finally {
             redispatching = false
         }
+        ColorTimeTracker.onForeground(app, foreground.page)
     }
 
     /** True while [redispatchForegroundApp] hands the app in front to the features once more. */
@@ -601,9 +610,13 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         UsageStatsTracker.onWebsite(countedSite(app))
         val foreground = Rules.onForeground(app, websiteMonitor.page)
         BypassLog.onForeground(app, foreground.subject)
-        if (dispatchedSubject == foreground.subject) return
-        dispatchedSubject = foreground.subject
-        dispatchToFeatures(foreground.subject, AccessibilityEventUtil.createEvent(isFullScreen = true))
+        if (dispatchedSubject != foreground.subject) {
+            dispatchedSubject = foreground.subject
+            dispatchToFeatures(
+                foreground.subject, AccessibilityEventUtil.createEvent(isFullScreen = true)
+            )
+        }
+        ColorTimeTracker.onForeground(app, foreground.page)
     }
 
     /**
@@ -714,6 +727,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
 
         UsageStatsTracker.shutdown()
         ForceStopRecovery.recordRunning(this, false)
+        ColorTimeTracker.onForeground(null)
         BypassLog.onServiceStopped(byUser = !AccessibilityServiceController.isEnabledInSettings(this))
 
         mainHandler.removeCallbacks(settleForegroundApp)

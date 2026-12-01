@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import com.flx_apps.digitaldetox.data.AppDatabase
 import com.flx_apps.digitaldetox.data.BypassEvent
+import com.flx_apps.digitaldetox.data.ColorTime
 import com.flx_apps.digitaldetox.data.DailyWebsiteUsage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,6 +39,7 @@ class BypassMigrationTest {
             context.getDatabasePath("migration-test").path, null, SQLiteDatabase.OPEN_READWRITE
         ).use {
             it.execSQL("DROP TABLE bypass_events")
+            it.execSQL("DROP TABLE color_time")
             it.version = 5
         }
 
@@ -46,6 +48,12 @@ class BypassMigrationTest {
         val event = BypassEvent("a", "STOP", 1L)
         migrated.bypassEventDao().upsert(event)
         assertEquals(listOf(event), migrated.bypassEventDao().getOpen())
+        val time = ColorTime.of(today, "insta", "PAUSED", 5L)
+        migrated.bypassEventDao().addColorTime(time)
+        migrated.bypassEventDao().addColorTime(time)
+        assertEquals(
+            listOf(time.copy(timeMs = 10L)), migrated.bypassEventDao().getColorTimes(today, today)
+        )
         assertEquals(1, migrated.dailyWebsiteUsageDao().getForDate(today).size)
         migrated.close()
     }

@@ -239,10 +239,12 @@ class UsageStatsViewModel @Inject constructor(
             now = System.currentTimeMillis(), zone = zone,
             ignoreApp = { it in ignored || exclusions.excludes(it) }
         )
-        val apps = summary.appTimes.map { it.first } + summary.events.mapNotNull { it.subject }
+        val colorTimes = bypassEventDao.getColorTimes(start, end)
+            .filterNot { it.packageName in ignored || exclusions.excludes(it.packageName) }
+        val apps = colorTimes.map { it.packageName } + summary.appTimes.map { it.first } + summary.events.mapNotNull { it.subject }
             .filterNot { RuleGroups.isGroupId(it) }
         val labels = apps.distinct().associateWith { context.appLabel(it) }
-        _uiState.update { it.copy(bypasses = summary, bypassAppLabels = labels) }
+        _uiState.update { it.copy(bypasses = summary, bypassAppLabels = labels, colorTimes = colorTimes) }
     }
 
     private suspend fun loadToday(today: LocalDate) {

@@ -13,7 +13,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         DailyDeviceStats::class,
         SelfMeasuredAppUsage::class,
         DailyWebsiteUsage::class,
-        BypassEvent::class
+        BypassEvent::class,
+        ColorTime::class
     ],
     version = 6,
     exportSchema = false
@@ -28,7 +29,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bypassEventDao(): BypassEventDao
 
     companion object {
-        /** v6 adds the [BypassEvent] table (when and for how long the rules were got past). */
+        /** v6 adds the [BypassEvent] table (when and for how long the rules were got past) and the
+         * [ColorTime] table (why apps were gray or in color). */
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -42,11 +44,24 @@ abstract class AppDatabase : RoomDatabase() {
                         "`subject` TEXT, " +
                         "`lastSeenAt` INTEGER NOT NULL, " +
                         "`apps` TEXT NOT NULL, " +
+                        "`detail` TEXT, " +
                         "PRIMARY KEY(`id`))"
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_bypass_events_startedAt` " +
                         "ON `bypass_events` (`startedAt`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `color_time` (" +
+                        "`row_id` TEXT NOT NULL, " +
+                        "`date` TEXT NOT NULL, " +
+                        "`packageName` TEXT NOT NULL, " +
+                        "`reason` TEXT NOT NULL, " +
+                        "`timeMs` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`row_id`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_color_time_date` ON `color_time` (`date`)"
                 )
             }
         }

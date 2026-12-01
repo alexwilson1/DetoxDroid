@@ -1148,7 +1148,7 @@
     <string name="bypass_website">a website</string>
     <string name="bypass_deletedGroup">a deleted group</string>
     <string name="bypass_plannedFor">planned %s</string>
-    <string name="bypass_groupOff_note">Groups that are off are not part of the totals.</string>
+    <string name="bypass_groupOff_note">Changes to groups are not part of the totals.</string>
     <string name="bypass_type_pauseHome">Paused from the home screen</string>
     <string name="bypass_type_pauseQuick">Paused by tile, key or notification</string>
     <string name="bypass_type_waitOpened">Opened after a wait</string>
@@ -1188,5 +1188,43 @@
         <item quantity="one">%d bypass</item>
         <item quantity="other">%d bypasses</item>
     </plurals>
+    <!-- endregion -->
+
+    <!-- region Color time -->
+    <string name="colorTime_title">Why your gray apps were in color</string>
+    <string name="colorTime_empty">No time in apps that a group turns gray, as far as it is counted.</string>
+    <string name="colorTime_inColor">%s in color</string>
+    <string name="colorTime_total">of %s in apps and websites a group turns gray</string>
+    <string name="colorTime_apps">App by app</string>
+    <string name="colorTime_gray">Gray, and you used it anyway</string>
+    <string name="colorTime_paused">Color: paused</string>
+    <string name="colorTime_allowance">Color: allowance not used up</string>
+    <string name="colorTime_outOfSchedule">Color: outside the schedule</string>
+    <string name="colorTime_groupOff">Color: group switched off</string>
+    <string name="colorTime_filterOff">Color: no gray filter on</string>
+    <string name="colorTime_notFullScreen">Color: window not full screen</string>
+    <string name="colorTime_notFullScreen_short">not full screen</string>
+    <string name="colorTime_stopped">Color: DetoxDroid was off</string>
+    <string name="colorTime_unexplained">Color: should have been gray</string>
+    <string name="colorTime_gray_short">gray</string>
+    <string name="colorTime_paused_short">paused</string>
+    <string name="colorTime_allowance_short">allowance</string>
+    <string name="colorTime_outOfSchedule_short">schedule</string>
+    <string name="colorTime_groupOff_short">group off</string>
+    <string name="colorTime_filterOff_short">no filter</string>
+    <string name="colorTime_stopped_short">off</string>
+    <string name="colorTime_unexplained_short">unexplained</string>
+    <string name="bypass_byType_countOnly">%d×</string>
+    <string name="bypass_type_forceStop">DetoxDroid force-stopped</string>
+    <string name="bypass_type_groupLoosened">Group loosened</string>
+    <string name="bypass_type_groupDeleted">Group deleted</string>
+    <string name="bypass_loosened_budget">more time</string>
+    <string name="bypass_loosened_wait">shorter wait</string>
+    <string name="bypass_loosened_gray">less gray</string>
+    <string name="bypass_loosened_scrollBreak">fewer scroll breaks</string>
+    <string name="bypass_loosened_lock">no lock</string>
+    <string name="bypass_loosened_apps">fewer apps</string>
+    <string name="bypass_loosened_websites">fewer websites</string>
+    <string name="bypass_loosened_schedule">shorter schedule</string>
     <!-- endregion -->
 </resources>

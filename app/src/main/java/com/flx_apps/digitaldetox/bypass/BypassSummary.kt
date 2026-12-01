@@ -13,8 +13,7 @@ data class BypassSummary(
     val events: List<BypassEvent> = emptyList(),
     val byType: List<BypassTypeTotal> = emptyList(),
     /**
-     * Without the groups that are switched off: one that stays off for good would drown out
-     * everything else.
+     * Without the changes to groups: they have no length to add, or one without end.
      */
     val count: Int = 0,
     val totalMs: Long = 0L,
@@ -47,7 +46,7 @@ data class BypassSummary(
             ignoreApp: (String) -> Boolean = { false }
         ): BypassSummary {
             val known = events.filter { typeOf(it) != null }
-            val counted = known.filter { typeOf(it) != BypassType.GROUP_OFF }
+            val counted = known.filter { !typeOf(it)!!.isGroupChange }
             val pauses = known.filter {
                 typeOf(it)!!.isPause && it.endedAt != null && it.plannedEndAt != null
             }

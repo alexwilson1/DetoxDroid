@@ -7,13 +7,13 @@
     android:orientation="horizontal"
     android:paddingStart="14dp"
     android:paddingTop="8dp"
-    android:paddingEnd="14dp"
+    android:paddingEnd="10dp"
     android:paddingBottom="8dp">
 
     <LinearLayout
-        android:layout_width="104dp"
+        android:layout_width="96dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="10dp"
+        android:layout_marginEnd="4dp"
         android:orientation="vertical">
 
         <TextView
@@ -47,21 +47,42 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/widget_trends_combined"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:contentDescription="@string/widget_trends_combined_description"
-            android:scaleType="fitXY"
-            android:tint="?attr/widgetAccent" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-        <!-- split where the chart is, see TrendsWidgetViews.TODAY_SHARE -->
+            <FrameLayout
+                android:id="@+id/widget_trends_axis_days"
+                android:layout_width="@dimen/widget_trends_axis_width"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/widget_trends_chart_gap" />
+
+            <ImageView
+                android:id="@+id/widget_trends_combined"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/widget_trends_chart_margin"
+                android:layout_marginBottom="@dimen/widget_trends_chart_margin"
+                android:layout_weight="1"
+                android:contentDescription="@string/widget_trends_combined_description"
+                android:scaleType="fitXY"
+                android:tint="?attr/widgetAccent" />
+
+            <FrameLayout
+                android:id="@+id/widget_trends_axis_hours"
+                android:layout_width="@dimen/widget_trends_axis_width"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/widget_trends_chart_gap" />
+        </LinearLayout>
+
         <LinearLayout
             android:id="@+id/widget_trends_labels"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginStart="25dp"
             android:orientation="horizontal"
             android:visibility="gone">
 
@@ -69,16 +90,15 @@
                 style="@style/WidgetToday.Label"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="6"
+                android:layout_weight="1"
                 android:text="@string/widget_trends_row_days"
                 android:textSize="10sp" />
 
             <TextView
                 style="@style/WidgetToday.Label"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="4"
-                android:gravity="end"
+                android:layout_marginEnd="@dimen/widget_trends_chart_gap"
                 android:text="@string/widget_trends_row_today"
                 android:textSize="10sp" />
         </LinearLayout>

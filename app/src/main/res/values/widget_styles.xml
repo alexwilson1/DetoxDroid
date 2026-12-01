@@ -65,6 +65,16 @@
         <item name="android:textSize">12sp</item>
     </style>
 
+    <!-- beside a chart, see widget_trends_axis.xml -->
+    <style name="WidgetToday.Label.Axis">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/widget_trends_axis_text_height</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">6sp</item>
+        <item name="android:autoSizeMaxTextSize">9sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
     <!-- under a number, where a cut-off label would be worse than a smaller one -->
     <style name="WidgetToday.Label.Stat">
         <item name="android:autoSizeTextType">uniform</item>

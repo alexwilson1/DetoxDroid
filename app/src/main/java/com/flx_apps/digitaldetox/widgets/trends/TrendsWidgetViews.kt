@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.util.SizeF
+import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.RequiresApi
@@ -104,6 +105,8 @@ internal class TrendsWidgetViews(
         show(R.id.widget_trends_apps, labeled)
         setTextViewText(R.id.widget_trends_apps, inApps)
         show(R.id.widget_trends_labels, labeled)
+        setAxis(R.id.widget_trends_axis_days, summary.dayMs)
+        setAxis(R.id.widget_trends_axis_hours, summary.todayHourMs, atEnd = true)
         setImageViewBitmap(R.id.widget_trends_combined, combined)
         setContentDescription(
             R.id.widget_trends_combined,
@@ -134,6 +137,7 @@ internal class TrendsWidgetViews(
             val showHours = tier != TrendsWidgetTier.Numbers && hours != null
             show(R.id.widget_trends_hours_group, showHours)
             if (showHours) {
+                setAxis(R.id.widget_trends_axis_hours, summary.hourMs)
                 setImageViewBitmap(R.id.widget_trends_hours, hours)
                 setContentDescription(
                     R.id.widget_trends_hours,
@@ -154,6 +158,7 @@ internal class TrendsWidgetViews(
                     (tier == TrendsWidgetTier.Day && hours == null)
             show(R.id.widget_trends_days_group, showDays)
             if (showDays) {
+                setAxis(R.id.widget_trends_axis_days, summary.dayMs)
                 setImageViewBitmap(R.id.widget_trends_days, days)
                 setContentDescription(
                     R.id.widget_trends_days,
@@ -192,12 +197,13 @@ internal class TrendsWidgetViews(
         val bitmap = Bitmap.createBitmap(WIDTH_PX, HEIGHT_PX, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
-        val max = values.filterNotNull().maxOrNull()?.coerceAtLeast(1L) ?: 1L
+        val max = TrendsSummary.axisMax(values).toFloat()
+        canvas.drawGridLines(0f, WIDTH_PX.toFloat(), paint)
         val slot = WIDTH_PX / values.size.toFloat()
         values.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
             paint.alpha = if (emphasizeLast && index != values.lastIndex) 130 else 255
-            val height = (HEIGHT_PX * value / max.toFloat()).coerceAtLeast(SLIVER_PX)
+            val height = (HEIGHT_PX * value / max).coerceAtLeast(SLIVER_PX)
             canvas.drawRoundRect(
                 index * slot + slot * 0.12f, HEIGHT_PX - height,
                 (index + 1) * slot - slot * 0.12f, HEIGHT_PX.toFloat(), 4f, 4f, paint
@@ -222,7 +228,8 @@ internal class TrendsWidgetViews(
             )
         }
 
-        val max = summary.dayMs.filterNotNull().maxOrNull()?.coerceAtLeast(1L) ?: 1L
+        val max = TrendsSummary.axisMax(summary.dayMs).toFloat()
+        canvas.drawGridLines(0f, ROW_WIDTH_PX.toFloat(), paint)
         val todayLeft = ROW_WIDTH_PX * (1 - TODAY_SHARE)
         val before = summary.dayMs.dropLast(1)
         val slot = todayLeft / before.size
@@ -230,17 +237,16 @@ internal class TrendsWidgetViews(
             if (value == null) return@forEachIndexed
             bar(
                 index * slot + slot * 0.14f, (index + 1) * slot - slot * 0.14f,
-                HEIGHT_PX * value / max.toFloat(), alpha = 130
+                HEIGHT_PX * value / max, alpha = 130
             )
         }
 
         val left = todayLeft + slot * 0.14f
         val right = ROW_WIDTH_PX.toFloat()
         bar(left, right, HEIGHT_PX.toFloat(), alpha = 26, radius = 8f)
-        summary.dayMs.last()?.let { bar(left, right, HEIGHT_PX * it / max.toFloat(), alpha = 90) }
+        summary.dayMs.last()?.let { bar(left, right, HEIGHT_PX * it / max, alpha = 90) }
         val hours = summary.todayHourMs ?: return bitmap
-        // a few minutes in the only hour used so far are not to look like a whole hour
-        val maxHour = maxOf(hours.filterNotNull().maxOrNull() ?: 0L, MIN_HOUR_SCALE_MS).toFloat()
+        val maxHour = TrendsSummary.axisMax(hours).toFloat()
         val inset = (right - left) * 0.03f
         val hourSlot = (right - left - 2 * inset) / hours.size
         hours.forEachIndexed { hour, value ->
@@ -248,10 +254,46 @@ internal class TrendsWidgetViews(
             val from = left + inset + hour * hourSlot
             bar(
                 from + hourSlot * 0.06f, from + hourSlot * 0.94f,
-                HOURS_HEIGHT * HEIGHT_PX * value / maxHour, alpha = 255, radius = 2f
+                HEIGHT_PX * value / maxHour, alpha = 255, radius = 2f
             )
         }
         return bitmap
+    }
+
+    /** A line for each number of the axis beside it, see [setAxis]. */
+    private fun Canvas.drawGridLines(left: Float, right: Float, paint: Paint) {
+        paint.alpha = 60
+        listOf(0f, HEIGHT_PX / 2f, HEIGHT_PX - GRID_PX).forEach { y ->
+            drawRect(left, y, right, y + GRID_PX, paint)
+        }
+    }
+
+    /** Puts the numbers for [values] beside their chart, or none without any. */
+    private fun RemoteViews.setAxis(viewId: Int, values: List<Long?>?, atEnd: Boolean = false) {
+        show(viewId, values != null)
+        removeAllViews(viewId)
+        if (values == null) return
+        val max = TrendsSummary.axisMax(values)
+        addView(viewId, RemoteViews(context.packageName, R.layout.widget_trends_axis).apply {
+            listOf(
+                R.id.widget_trends_axis_top to axisText(max),
+                R.id.widget_trends_axis_middle to axisText(max / 2),
+                R.id.widget_trends_axis_bottom to "0"
+            ).forEach { (id, text) ->
+                setTextViewText(id, text)
+                setInt(id, "setGravity", (if (atEnd) Gravity.START else Gravity.END) or Gravity.CENTER_VERTICAL)
+            }
+        })
+    }
+
+    /** "2h", "30m" */
+    private fun axisText(ms: Long): String {
+        val minutes = (ms / 60_000L).toInt()
+        return if (minutes >= 60 && minutes % 60 == 0) {
+            context.getString(R.string.widget_trends_axis_hours, minutes / 60)
+        } else {
+            context.getString(R.string.widget_trends_axis_minutes, minutes)
+        }
     }
 
     private companion object {
@@ -261,13 +303,9 @@ internal class TrendsWidgetViews(
         /** How much of the row's chart today takes. */
         const val TODAY_SHARE = 0.4f
 
-        /** The most of the chart's height an hour's bar takes. */
-        const val HOURS_HEIGHT = 0.9f
-
-        /** The least the highest bar of an hour stands for. */
-        const val MIN_HOUR_SCALE_MS = 20 * 60_000L
         const val WIDTH_PX = 600
         const val HEIGHT_PX = 150
         const val SLIVER_PX = 4f
+        const val GRID_PX = 2f
     }
 }

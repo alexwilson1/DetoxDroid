@@ -60,18 +60,35 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/widget_trends_hours"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:contentDescription="@string/widget_trends_hours_description"
-            android:scaleType="fitXY"
-            android:tint="?attr/widgetAccent" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/widget_trends_axis_hours"
+                android:layout_width="@dimen/widget_trends_axis_width"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/widget_trends_chart_gap" />
+
+            <ImageView
+                android:id="@+id/widget_trends_hours"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/widget_trends_chart_margin"
+                android:layout_marginBottom="@dimen/widget_trends_chart_margin"
+                android:layout_weight="1"
+                android:contentDescription="@string/widget_trends_hours_description"
+                android:scaleType="fitXY"
+                android:tint="?attr/widgetAccent" />
+        </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="25dp">
 
             <TextView
                 style="@style/WidgetToday.Label"
@@ -99,18 +116,35 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/widget_trends_days"
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:contentDescription="@string/widget_trends_days_description"
-            android:scaleType="fitXY"
-            android:tint="?attr/widgetAccent" />
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/widget_trends_axis_days"
+                android:layout_width="@dimen/widget_trends_axis_width"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/widget_trends_chart_gap" />
+
+            <ImageView
+                android:id="@+id/widget_trends_days"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="@dimen/widget_trends_chart_margin"
+                android:layout_marginBottom="@dimen/widget_trends_chart_margin"
+                android:layout_weight="1"
+                android:contentDescription="@string/widget_trends_days_description"
+                android:scaleType="fitXY"
+                android:tint="?attr/widgetAccent" />
+        </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="25dp">
 
             <TextView
                 style="@style/WidgetToday.Label"

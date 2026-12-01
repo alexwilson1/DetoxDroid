@@ -68,6 +68,16 @@ data class TrendsSummary(
         private fun average(days: List<Long?>): Long? =
             days.filterNotNull().takeIf { it.size >= MIN_DAYS }?.let { it.sum() / it.size }
 
+        /** Round numbers for the top of an axis, with a round number halfway up as well. */
+        private val AXIS_MINUTES =
+            listOf(10, 20, 30, 40, 60, 90, 120, 180, 240, 360, 480, 600, 720, 960, 1200, 1440)
+
+        /** What the top of an axis for [values] stands for: the next round number, in ms. */
+        fun axisMax(values: List<Long?>): Long {
+            val max = values.filterNotNull().maxOrNull() ?: 0L
+            return AXIS_MINUTES.map { it * 60_000L }.firstOrNull { it >= max } ?: max
+        }
+
         /** Spreads [sessions] (from, until) over the [HOURS] hours that end at [now]. */
         fun hourly(sessions: List<Pair<Long, Long>>, now: Long): List<Long> {
             val start = now - HOURS * HOUR_MS

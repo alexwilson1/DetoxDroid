@@ -197,9 +197,6 @@ dependencies {
     // Material Icons
     implementation("androidx.compose.material:material-icons-extended")
 
-    // libsu for running (adb) commands as root
-    implementation("com.github.topjohnwu.libsu:core:6.0.0")
-
     // Shizuku for elevated permissions without root
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")

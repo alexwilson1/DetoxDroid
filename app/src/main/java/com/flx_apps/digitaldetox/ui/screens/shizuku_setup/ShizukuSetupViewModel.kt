@@ -26,7 +26,7 @@ import javax.inject.Inject
 enum class ShizukuSetupGoal {
     /**
      * The WRITE_SECURE_SETTINGS permission behind the real grayscale filter. Shizuku grants it
-     * once (root or adb do as well) and may stop afterwards: the permission stays until an
+     * once (adb does as well) and may stop afterwards: the permission stays until an
      * uninstall.
      */
     GRAYSCALE,
@@ -80,21 +80,11 @@ class ShizukuSetupViewModel @Inject constructor(
     )
     val setupState: StateFlow<ShizukuSetupState> = _setupState
 
-    private val _isRootAvailable = MutableStateFlow(false)
-    val isRootAvailable: StateFlow<Boolean> = _isRootAvailable
-
     init {
         // the permission may already be there (adb grant, earlier wizard run) — still finish any
         // pending grayscale activation from onboarding
         if (_setupState.value == ShizukuSetupState.COMPLETED) {
             viewModelScope.launch(Dispatchers.IO) { onCompleted() }
-        }
-        if (goal == ShizukuSetupGoal.GRAYSCALE) {
-            // root can grant the permission, but suspending always goes through Shizuku, so the
-            // check (which spawns an `su` process and can block) is only worth it here
-            viewModelScope.launch(Dispatchers.IO) {
-                _isRootAvailable.value = PrivilegedShell.isRootAvailable()
-            }
         }
         viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
@@ -151,15 +141,6 @@ class ShizukuSetupViewModel @Inject constructor(
         val command =
             application.getString(R.string.rootCommand_grantWriteSecuritySettingsPermission)
         PrivilegedShell.runViaShizuku(command) { refreshState() }
-    }
-
-    /**
-     * Shortcut for rooted devices: grants WRITE_SECURE_SETTINGS directly via a root shell.
-     */
-    fun grantViaRoot() {
-        val command =
-            application.getString(R.string.rootCommand_grantWriteSecuritySettingsPermission)
-        PrivilegedShell.runAsRoot(command) { refreshState() }
     }
 
     /**

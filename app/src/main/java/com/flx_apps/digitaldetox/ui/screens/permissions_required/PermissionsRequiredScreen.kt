@@ -25,8 +25,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +39,6 @@ import com.flx_apps.digitaldetox.ui.screens.shizuku_setup.ShizukuSetupGoal
 import com.flx_apps.digitaldetox.ui.widgets.HyperlinkText
 import com.flx_apps.digitaldetox.util.ShizukuUtils
 import com.flx_apps.digitaldetox.util.PrivilegedShell
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
@@ -52,10 +48,9 @@ data class GrantPermissionsCommand(val command: String, val supportsShizuku: Boo
  * The screen that is shown when specific permissions need to be granted from the computer (and
  * cannot be granted from the user within the Android OS).
  *
- * This screen now supports three methods of granting permissions:
+ * This screen supports two methods of granting permissions:
  * 1. Manual ADB command from computer (always shown)
- * 2. Root shell (if device is rooted)
- * 3. Shizuku service (if Shizuku is installed and running)
+ * 2. Shizuku service (if Shizuku is installed and running)
  *
  * @param grantPermissionsCommand The command that needs to be executed on the computer to grant
  * the required permissions.
@@ -95,7 +90,6 @@ fun PermissionsRequiredScreen(
  * The content of the [PermissionsRequiredScreen].
  * It contains a short explanation of why the permissions are required and how to grant them using
  * adb and a command that is provided as a parameter.
- * If the device is rooted, it also offers a button to grant the permissions using root shell.
  * If Shizuku is available, it offers a button to grant permissions via Shizuku.
  */
 @Composable
@@ -103,12 +97,6 @@ fun PermissionsRequiredScreenContent(
     grantPermissionsCommand: GrantPermissionsCommand,
     navViewModel: NavViewModel = NavViewModel.navViewModel()
 ) {
-    // the root check spawns an `su` process and can block for a long time (up to a su-prompt
-    // timeout) — run it once per screen on a background thread; the card simply appears when
-    // the check comes back positive
-    val isRootAvailable by produceState(initialValue = false) {
-        value = withContext(Dispatchers.IO) { PrivilegedShell.isRootAvailable() }
-    }
     val isShizukuAvailable = remember { ShizukuUtils.isShizukuAvailable() }
 
     Column(
@@ -151,17 +139,6 @@ fun PermissionsRequiredScreenContent(
         )
 
         // Show buttons for available privilege methods
-        if (isRootAvailable) {
-            GrantPermissionsCard(
-                description = stringResource(id = R.string.noPermissions_rooted),
-                buttonText = stringResource(id = R.string.noPermissions_rooted_go),
-                onGrantPermissions = {
-                    PrivilegedShell.runAsRoot(grantPermissionsCommand.command) { success ->
-                        if (success) navViewModel.onBackPress()
-                    }
-                })
-        }
-
         if (isShizukuAvailable && grantPermissionsCommand.supportsShizuku) {
             GrantPermissionsCard(
                 description = stringResource(id = R.string.noPermissions_shizuku),

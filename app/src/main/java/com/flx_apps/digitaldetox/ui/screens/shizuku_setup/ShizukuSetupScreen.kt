@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,7 +68,6 @@ fun ShizukuSetupScreen(
 ) {
     val context = LocalContext.current
     val setupState by viewModel.setupState.collectAsState()
-    val isRootAvailable by viewModel.isRootAvailable.collectAsState()
     val lifecycleState = LocalLifecycleOwner.current.lifecycle.observeAsState().value
     LaunchedEffect(lifecycleState) {
         if (lifecycleState == Lifecycle.Event.ON_RESUME) viewModel.refreshState()
@@ -122,18 +120,6 @@ fun ShizukuSetupScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
-
-            if (isRootAvailable) {
-                IconCard(icon = Icons.Default.Tag) {
-                    Text(
-                        text = stringResource(id = R.string.shizukuSetup_rooted),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    OutlinedButton(onClick = { viewModel.grantViaRoot() }) {
-                        Text(stringResource(id = R.string.noPermissions_rooted_go))
-                    }
-                }
-            }
 
             WizardStep(
                 number = 1,

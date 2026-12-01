@@ -212,15 +212,14 @@ class OnboardingViewModel @Inject constructor(
             DetoxDroidAccessibilityService.state.value != DetoxDroidState.Inactive
         )
 
-    /** True when WRITE_SECURE_SETTINGS can be granted right here via root or Shizuku. */
+    /** True when WRITE_SECURE_SETTINGS can be granted right here via Shizuku. */
     private val _canOneTapGrant = MutableStateFlow(false)
     val canOneTapGrant: StateFlow<Boolean> = _canOneTapGrant
 
     /**
      * Re-checks all permission states, e.g. when the user returns from the system settings.
      * Shizuku availability is cheap and can change while the user hops to the wizard and back, so
-     * it is probed every time; the root probe spawns an `su` process and can stall, so only the
-     * first one asks (see [PrivilegedShell.isRootAvailable]).
+     * it is probed every time.
      */
     fun refreshPermissionStates() {
         refreshUsageAccess()
@@ -230,15 +229,12 @@ class OnboardingViewModel @Inject constructor(
         _batteryOptimizationIgnored.value =
             BatteryOptimizationHelper.isIgnoringBatteryOptimizations(application)
         viewModelScope.launch(Dispatchers.IO) {
-            val isShizukuAvailable = ShizukuUtils.isShizukuAvailable()
-            // publish the fast probe first so a stalling root check cannot delay the one-tap offer
-            if (isShizukuAvailable) _canOneTapGrant.value = true
-            _canOneTapGrant.value = PrivilegedShell.isRootAvailable() || isShizukuAvailable
+            _canOneTapGrant.value = ShizukuUtils.isShizukuAvailable()
         }
     }
 
     /**
-     * Grants WRITE_SECURE_SETTINGS through root or Shizuku (whichever is available). Shizuku may
+     * Grants WRITE_SECURE_SETTINGS through Shizuku, which may
      * first pop its own permission dialog; [ShizukuUtils.executeCommand] retries after the grant.
      */
     fun grantWriteSecureSettings() {

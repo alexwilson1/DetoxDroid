@@ -72,12 +72,10 @@ there is no permission dialog for it. Grant it once and the overlay is replaced 
 plus Extra Dim, which takes the screen below its normal minimum brightness. Grayscale, Extra Dim and
 the screen filter are separate switches, so you can also run the overlay on top of the real thing.
 
-Three ways to grant it:
+Two ways to grant it:
 
 **Shizuku, no computer involved.** The app ships a step-by-step wizard for this. It takes about five
 minutes, and Shizuku has to be restarted after every reboot (the permission itself stays).
-
-**Root.** One tap inside the app.
 
 **From a computer:**
 

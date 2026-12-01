@@ -918,7 +918,7 @@
     <string name="onboarding_permissions_notifications_description">Status und Erinnerungen, während eine Detox-Funktion läuft.</string>
     <string name="onboarding_permissions_secureSettings">Graustufen-Berechtigung</string>
     <string name="onboarding_permissions_secureSettings_description">Eine spezielle Berechtigung, mit der DetoxDroid die Farbfilter des Systems steuern darf.</string>
-    <string name="onboarding_permissions_secureSettings_oneTap">Tippe zum Erteilen. Shizuku oder Root wurde auf deinem Handy erkannt.</string>
+    <string name="onboarding_permissions_secureSettings_oneTap">Tippe zum Erteilen. Shizuku wurde auf deinem Handy erkannt.</string>
     <string name="onboarding_permissions_secureSettings_later">Tippe für eine geführte Einrichtung. Oder lass es erst mal, wir erinnern dich auf dem Startbildschirm.</string>
     <string name="onboarding_permissions_accessibility">Bedienungshilfe</string>
     <string name="onboarding_permissions_accessibility_description">Das Herzstück von DetoxDroid: Die Bedienungshilfe erkennt, welche App gerade offen ist, und setzt deine Regeln um. Dabei verlassen keine Daten dein Gerät.</string>
@@ -945,7 +945,6 @@
     <!-- region Shizuku Setup Wizard -->
     <string name="shizukuSetup_title">Graustufen einrichten</string>
     <string name="shizukuSetup_intro">Graustufen brauchen einmalig eine Sonderberechtigung. Ohne Computer geht das am einfachsten mit Shizuku, einer kostenlosen Helfer-App. Dauert etwa fünf Minuten, und die Berechtigung übersteht auch Neustarts.</string>
-    <string name="shizukuSetup_rooted">Dein Gerät scheint gerootet zu sein. Dann kannst du Shizuku überspringen und die Berechtigung direkt erteilen.</string>
     <string name="shizukuSetup_step1_title">Shizuku installieren</string>
     <string name="shizukuSetup_step1_description">Hol dir die kostenlose Shizuku-App bei Google Play.</string>
     <string name="shizukuSetup_step1_go">Play Store öffnen</string>
@@ -972,8 +971,6 @@
     <string name="noPermissions_message">Für diese Funktion brauchst du erweiterte Berechtigungen. Die erteilst du einmalig von einem Computer aus per ADB:</string>
     <string name="noPermissions_command">adb shell \"%s\"</string>
     <string name="noPermissions_visitGitHub">Die Einrichtungsschritte findest du auf <annotation type="GITHUB">GitHub</annotation>.</string>
-    <string name="noPermissions_rooted">Dein Gerät scheint gerootet zu sein. Du kannst die Berechtigungen per Root erteilen.</string>
-    <string name="noPermissions_rooted_go">Per Root erteilen</string>
     <string name="noPermissions_shizuku">Shizuku ist verfügbar. Du kannst die Berechtigungen darüber erteilen.</string>
     <string name="noPermissions_shizuku_go">Per Shizuku erteilen</string>
     <string name="noPermissions_shizukuWizard">Kein Computer zur Hand? Richte Shizuku Schritt für Schritt direkt auf diesem Handy ein.</string>

@@ -960,7 +960,7 @@
     <string name="onboarding_permissions_notifications_description">Status and reminders while a detox feature is active.</string>
     <string name="onboarding_permissions_secureSettings">Grayscale permission</string>
     <string name="onboarding_permissions_secureSettings_description">A special permission that lets DetoxDroid control the system\'s color filters.</string>
-    <string name="onboarding_permissions_secureSettings_oneTap">Tap to grant. Shizuku or root was detected on your device.</string>
+    <string name="onboarding_permissions_secureSettings_oneTap">Tap to grant. Shizuku was detected on your device.</string>
     <string name="onboarding_permissions_secureSettings_later">Tap for a guided setup. Or leave it, we\'ll remind you on the home screen.</string>
     <string name="onboarding_permissions_accessibility">Accessibility service</string>
     <string name="onboarding_permissions_accessibility_description">DetoxDroid\'s engine: the accessibility service detects which app is in the foreground and applies your rules. No data leaves your device.</string>
@@ -987,7 +987,6 @@
     <!-- region Shizuku Setup Wizard -->
     <string name="shizukuSetup_title">Set up grayscale</string>
     <string name="shizukuSetup_intro">Grayscale needs a special permission, once. Without a computer the easiest route is Shizuku, a free helper app. Takes about five minutes, and the permission survives reboots.</string>
-    <string name="shizukuSetup_rooted">Your device appears to be rooted. You can skip Shizuku and grant the permission directly.</string>
     <string name="shizukuSetup_step1_title">Install Shizuku</string>
     <string name="shizukuSetup_step1_description">Get the free Shizuku app from Google Play.</string>
     <string name="shizukuSetup_step1_go">Open Play Store</string>
@@ -1015,8 +1014,6 @@
     <string name="noPermissions_message">To use this feature, grant elevated permissions from a computer with ADB:</string>
     <string name="noPermissions_command">adb shell \"%s\"</string>
     <string name="noPermissions_visitGitHub">See <annotation type="GITHUB">GitHub</annotation> for setup steps.</string>
-    <string name="noPermissions_rooted">Your device appears rooted. You can try granting permissions with root.</string>
-    <string name="noPermissions_rooted_go">Grant via root</string>
     <string name="noPermissions_shizuku">Shizuku is available. You can try granting permissions with it.</string>
     <string name="noPermissions_shizuku_go">Grant via Shizuku</string>
     <string name="noPermissions_shizukuWizard">No computer at hand? Set up Shizuku directly on this phone, step by step.</string>

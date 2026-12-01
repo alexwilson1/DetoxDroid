@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlin.time.Duration.Companion.milliseconds
 import com.flx_apps.digitaldetox.util.toHrMinString
 import com.flx_apps.digitaldetox.R
+import com.flx_apps.digitaldetox.ui.screens.feature.commitment_password.VerifyPassphraseDialog
 import com.flx_apps.digitaldetox.ui.widgets.NumberPickerDialog
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
@@ -44,6 +45,7 @@ import kotlinx.coroutines.delay
 internal fun PauseOrStopDialogs(homeViewModel: HomeViewModel = viewModel()) {
     val showPauseOrStopDialog by homeViewModel.showPauseOrStopDialog.collectAsState()
     val pausesToday by homeViewModel.pausesToday.collectAsState()
+    val pauseAwaitingPassphrase by homeViewModel.pauseAwaitingPassphrase.collectAsState()
     val showStopWarning1 by homeViewModel.showStopWarning1.collectAsState()
     val showStopWarning2 by homeViewModel.showStopWarning2.collectAsState()
 
@@ -56,6 +58,15 @@ internal fun PauseOrStopDialogs(homeViewModel: HomeViewModel = viewModel()) {
                 homeViewModel.setShowPauseOrStopDialog(false)
             },
             onStopClicked = { homeViewModel.requestStop() }
+        )
+    }
+
+    if (pauseAwaitingPassphrase != null) {
+        VerifyPassphraseDialog(
+            title = stringResource(R.string.home_pauseOrStop_passphrase_title),
+            description = stringResource(R.string.home_pauseOrStop_passphrase_description),
+            onVerified = { homeViewModel.onPausePassphraseVerified() },
+            onDismiss = { homeViewModel.cancelPauseAwaitingPassphrase() }
         )
     }
 

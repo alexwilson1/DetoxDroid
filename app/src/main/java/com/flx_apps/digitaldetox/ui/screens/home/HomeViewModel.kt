@@ -54,6 +54,10 @@ class HomeViewModel @Inject constructor(
     private val _pausesToday = MutableStateFlow<PausesToday?>(null)
     val pausesToday: StateFlow<PausesToday?> = _pausesToday
 
+    /** The length of the pause that waits for the commitment passphrase, or null. */
+    private val _pauseAwaitingPassphrase = MutableStateFlow<Long?>(null)
+    val pauseAwaitingPassphrase: StateFlow<Long?> = _pauseAwaitingPassphrase
+
     private val _showPauseOrStopDialog = MutableStateFlow(false)
     val showPauseOrStopDialog: StateFlow<Boolean> = _showPauseOrStopDialog
 
@@ -121,10 +125,22 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Pauses DetoxDroid for [durationMillis].
+     * Pauses DetoxDroid for [durationMillis], once the passphrase was given if the commitment
+     * password is on. The passphrase is for this one pause: it unlocks nothing else.
      */
     fun pauseDetoxDroid(durationMillis: Long) {
-        PauseButtonFeature.pauseFor(application, durationMillis)
+        if (PauseButtonFeature.needsPassphrase()) _pauseAwaitingPassphrase.value = durationMillis
+        else PauseButtonFeature.pauseFor(application, durationMillis)
+    }
+
+    fun onPausePassphraseVerified() {
+        val durationMillis = _pauseAwaitingPassphrase.value ?: return
+        _pauseAwaitingPassphrase.value = null
+        PauseButtonFeature.pauseFor(application, durationMillis, passphraseVerified = true)
+    }
+
+    fun cancelPauseAwaitingPassphrase() {
+        _pauseAwaitingPassphrase.value = null
     }
 
     /**

@@ -1,0 +1,5 @@
+### Release v1.6.0
+
+✨ New Features
+- split the bars of the trends widget by app
+- add axes to the trends widget

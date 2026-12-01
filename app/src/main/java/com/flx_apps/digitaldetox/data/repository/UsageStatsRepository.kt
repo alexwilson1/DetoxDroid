@@ -1,5 +1,6 @@
 package com.flx_apps.digitaldetox.data.repository
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.flx_apps.digitaldetox.data.DailyAppUsage
 import com.flx_apps.digitaldetox.data.DailyAppUsageDao
@@ -56,6 +57,11 @@ class UsageStatsRepository @Inject constructor(
     private class LastSnapshotDay {
         var value: String by DataStoreProperty(
             stringPreferencesKey("UsageStatsRepository_lastSnapshotDay"), ""
+        )
+
+        /** Whether the oldest day that [keepPastDays] ever wrote down was looked at again. */
+        var oldestDayChecked: Boolean by DataStoreProperty(
+            booleanPreferencesKey("UsageStatsRepository_oldestDayChecked"), false
         )
     }
 
@@ -204,6 +210,7 @@ class UsageStatsRepository @Inject constructor(
 
     private suspend fun keepPastDays(today: LocalDate) {
         if (pastDaysKeptOn == today) return
+        dropOldestDayOnce(today)
         val first = today.minusDays(UsageStatsProvider.PAST_DAYS.toLong())
         val known = dao.getRange(first, today.minusDays(1)).groupBy { it.date }
         // a row with counters only says nothing about the day's screen time
@@ -217,6 +224,27 @@ class UsageStatsRepository @Inject constructor(
             if (rows.isNotEmpty()) dao.upsertAll(rows)
         }
         pastDaysKeptOn = today
+    }
+
+    /**
+     * Version 1.6.1 wrote down the oldest day of the system's log as if the log had all of it, which
+     * could count an app from midnight on that was only closed later. Dropped once, such a day is
+     * written down anew where there is a better record of it. No other day could be affected.
+     */
+    private suspend fun dropOldestDayOnce(today: LocalDate) {
+        if (lastSnapshotDay.oldestDayChecked) return
+        val oldest = dao.getEarliestDate()
+        // a day DetoxDroid saw itself has launches
+        if (oldest != null && oldest.isBefore(today)) {
+            val rows = dao.getForDate(oldest)
+            if (rows.any { it.totalTimeMs > 0L } &&
+                rows.all { it.launchCount == 0 && it.sessionCount == 0 }
+            ) {
+                // there is none older than the oldest
+                dao.deleteOlderThan(oldest.plusDays(1))
+            }
+        }
+        lastSnapshotDay.oldestDayChecked = true
     }
 
     /** The rows of a past day: its screen time, and the counters there already were. */

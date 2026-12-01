@@ -399,6 +399,9 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         ForceStopRecovery.recordRunning(this, true)
         BypassLog.onServiceStarted()
         DetoxDroidDeviceAdminReceiver.allowSystemBackups(this)
+        // after an update or a crash the user is in some app already, which does not have to send
+        // another window event: without this it stays in color until the next app switch
+        mainHandler.post { if (instance === this) reevaluateForegroundApp() }
     }
 
     /**

@@ -304,8 +304,8 @@ internal class TrendsWidgetViews(
         summary.apps.map { app -> app?.let(partsOf)?.getOrNull(index) ?: 0L }
 
     /**
-     * The days of [bars] with today at the end, as wide as several of them: its bar stands behind a
-     * small bar for each of today's hours, on a faint ground that shows how much of the day is left.
+     * The days of [bars] with today at the end, as wide as several of them: its bar, on the days'
+     * scale, stands behind a small bar for each of today's hours.
      */
     private fun combinedBars(split: Boolean): Chart {
         val chart = Chart(ROW_WIDTH_PX, split && hasApps)
@@ -323,7 +323,6 @@ internal class TrendsWidgetViews(
 
         val left = todayLeft + slot * 0.14f
         val right = ROW_WIDTH_PX.toFloat()
-        chart.base.rect(left, 0f, right, HEIGHT_PX.toFloat(), alpha = 22, radius = 8f)
         summary.dayMs.last()?.let {
             val height = (HEIGHT_PX * it / max).coerceAtLeast(SLIVER_PX)
             chart.base.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 56, RADIUS_PX)

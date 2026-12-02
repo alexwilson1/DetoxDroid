@@ -193,4 +193,47 @@ class ForegroundAppMonitorTest {
             monitor.onWindow(window("com.instagram.android"), nowMs = 10_000)
         )
     }
+
+    /** What the Pixel launcher does: its window arrives just after the app it opened. */
+    @Test
+    fun aLauncherWindowAfterTheAppDoesNotTakeTheAppsPlace() {
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val monitor = monitor().apply { settleForPackages(listOf(launcher)) }
+        monitor.onWindow(window("com.instagram.android"), nowMs = 1_000)
+        assertTrue(monitor.onWindow(window(launcher), nowMs = 2_000) is ForegroundDecision.Settling)
+        assertEquals(null, monitor.settle(nowMs = 2_300) { "com.instagram.android" })
+        assertEquals("com.instagram.android", monitor.currentPackage)
+    }
+
+    @Test
+    fun aLauncherWindowThatSwallowedTheAppStillLetsItThrough() {
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val monitor = monitor().apply { settleForPackages(listOf(launcher)) }
+        monitor.onWindow(window(own, "$own.MainActivity"), nowMs = 1_000)
+        // the app's window, and the launcher's right behind it, replacing it while it settles
+        monitor.onWindow(window("com.instagram.android"), nowMs = 1_100)
+        monitor.onWindow(window(launcher), nowMs = 1_200)
+        assertEquals(
+            ForegroundDecision.Changed("com.instagram.android", true),
+            monitor.settle(nowMs = 1_500) { "com.instagram.android" }
+        )
+    }
+
+    @Test
+    fun goingHomeIsStillGoingHome() {
+        val launcher = "com.google.android.apps.nexuslauncher"
+        val monitor = monitor().apply { settleForPackages(listOf(launcher)) }
+        monitor.onWindow(window("com.instagram.android"), nowMs = 1_000)
+        monitor.onWindow(window(launcher), nowMs = 2_000)
+        assertEquals(
+            ForegroundDecision.Changed(launcher, true), monitor.settle(nowMs = 2_300) { launcher }
+        )
+        // the lock screen or nothing at all in front: the launcher's word stands
+        monitor.onWindow(window("com.instagram.android"), nowMs = 5_000)
+        monitor.onWindow(window(launcher), nowMs = 6_000)
+        assertEquals(
+            ForegroundDecision.Changed(launcher, true),
+            monitor.settle(nowMs = 6_300) { "com.android.systemui" }
+        )
+    }
 }

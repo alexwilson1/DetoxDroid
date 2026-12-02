@@ -146,8 +146,15 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      * in the meantime.
      */
     private val settleForegroundApp = Runnable {
-        foregroundAppMonitor.settle(SystemClock.uptimeMillis())?.let { dispatchForegroundApp(it) }
+        foregroundAppMonitor.settle(SystemClock.uptimeMillis(), ::packageInFront)
+            ?.let { dispatchForegroundApp(it) }
     }
+
+    /** The package of the window the user is in, as the system has it right now. */
+    private fun packageInFront(): String? =
+        kotlin.runCatching { rootInActiveWindow?.packageName?.toString() }
+            .onFailure { Timber.w(it, "Could not read the foreground app") }
+            .getOrNull()
 
     /**
      * The package that is currently in front ("" before the first window event). Features that
@@ -266,9 +273,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     fun reevaluateForegroundApp() {
         EmergencyBrakeFeature.settle(this)
-        val packageName = kotlin.runCatching { rootInActiveWindow?.packageName?.toString() }
-            .onFailure { Timber.w(it, "Could not read the foreground app") }
-            .getOrNull().orEmpty()
+        val packageName = packageInFront().orEmpty()
         if (packageName == this.packageName) return
         val decision = foregroundAppMonitor.publishNow(
             packageName, isFullScreen = true, nowMs = SystemClock.uptimeMillis()

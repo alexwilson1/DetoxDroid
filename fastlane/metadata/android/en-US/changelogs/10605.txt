@@ -1,0 +1,4 @@
+### Release v1.6.5
+
+🐛 Bug Fixes
+- do not take the launcher's late window for the app in front

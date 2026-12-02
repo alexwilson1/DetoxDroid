@@ -166,9 +166,24 @@ class ForegroundAppMonitor(
     /**
      * Publishes the switch that has been settling, if it is still standing. Returns null when
      * something already cancelled or replaced it.
+     *
+     * The launcher is not taken at its word: on a Pixel it reports a window of its own a moment
+     * after an app opened from it, or once the phone is unlocked into an app, while the app stays
+     * in front. So where it is the one settling, [inFront] (the package that owns the window the
+     * user is in, read now) has the last word, as long as it names a real app.
      */
-    fun settle(nowMs: Long): ForegroundDecision.Changed? {
+    fun settle(nowMs: Long, inFront: () -> String? = { null }): ForegroundDecision.Changed? {
         val signal = pending ?: return null
+        if (signal.packageName in alwaysSettlingPackages) {
+            val actual = inFront()?.let { WindowSignal(it, "", isFullScreen = true) }
+            if (actual != null && actual.packageName != signal.packageName && !isTransient(actual)) {
+                if (actual.packageName == currentPackage) {
+                    pending = null
+                    return null
+                }
+                return publish(actual, nowMs)
+            }
+        }
         return publish(signal, nowMs)
     }
 

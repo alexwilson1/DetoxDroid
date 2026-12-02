@@ -1,0 +1,4 @@
+### Release v1.6.4
+
+🐛 Bug Fixes
+- drop the faint ground behind today in the trends row

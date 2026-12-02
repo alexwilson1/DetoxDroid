@@ -49,6 +49,7 @@ class CountersOnlySnapshotTest {
             packageName: String, start: LocalDate, end: LocalDate
         ) = rows.values.filter { it.packageName == packageName && it.date in start..end }
 
+        override suspend fun deleteForDate(date: LocalDate): Int = 0
         override suspend fun deleteOlderThan(cutoff: LocalDate): Int {
             val removed = rows.values.filter { it.date < cutoff }
             removed.forEach { rows.remove(it.rowId) }

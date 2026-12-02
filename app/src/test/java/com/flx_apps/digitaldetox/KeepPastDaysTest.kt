@@ -47,6 +47,7 @@ class KeepPastDaysTest {
         runBlocking {
             DataStore.editLocked {
                 it.remove(booleanPreferencesKey("UsageStatsRepository_oldestDayChecked"))
+                it.remove(booleanPreferencesKey("UsageStatsRepository_pastDaysRebuilt"))
             }
         }
     }
@@ -122,6 +123,25 @@ class KeepPastDaysTest {
             database.dailyWebsiteUsageDao()
         ).keepPastDays()
         assertEquals(mapOf("insta" to 20L), saved(today.minusDays(8)))
+    }
+
+    @Test
+    fun theDaysTakenFromTheSystemAreWrittenAnewOnce() = runBlocking {
+        beginLog()
+        val day = today.minusDays(6)
+        save(day, "reddit", 450, launches = 0)
+        save(today.minusDays(2), "insta", 33, launches = 4)
+        repository.keepPastDays()
+        assertEquals(mapOf("insta" to 20L), saved(day))
+        assertEquals(mapOf("insta" to 33L), saved(today.minusDays(2)))
+        // once only
+        save(day, "reddit", 450, launches = 0)
+        UsageStatsRepository(
+            database.dailyAppUsageDao(), database.dailyGrayscaleStatsDao(),
+            database.dailyDeviceStatsDao(), database.selfMeasuredAppUsageDao(),
+            database.dailyWebsiteUsageDao()
+        ).keepPastDays()
+        assertEquals(mapOf("insta" to 20L, "reddit" to 450L), saved(day))
     }
 
     @Test

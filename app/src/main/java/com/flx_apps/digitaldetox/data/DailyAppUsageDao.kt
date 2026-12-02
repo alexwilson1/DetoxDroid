@@ -29,6 +29,9 @@ interface DailyAppUsageDao {
     @Query("SELECT * FROM daily_app_usage WHERE packageName = :packageName AND date BETWEEN :start AND :end ORDER BY date ASC")
     suspend fun getForPackageInRange(packageName: String, start: LocalDate, end: LocalDate): List<DailyAppUsage>
 
+    @Query("DELETE FROM daily_app_usage WHERE date = :date")
+    suspend fun deleteForDate(date: LocalDate): Int
+
     @Query("DELETE FROM daily_app_usage WHERE date < :cutoff")
     suspend fun deleteOlderThan(cutoff: LocalDate): Int
 }

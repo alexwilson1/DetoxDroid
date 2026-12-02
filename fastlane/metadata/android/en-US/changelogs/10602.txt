@@ -1,0 +1,4 @@
+### Release v1.6.2
+
+🐛 Bug Fixes
+- do not take the oldest day from an incomplete log

@@ -63,6 +63,14 @@ class UsageStatsRepository @Inject constructor(
         var oldestDayChecked: Boolean by DataStoreProperty(
             booleanPreferencesKey("UsageStatsRepository_oldestDayChecked"), false
         )
+
+        /**
+         * Whether the days [keepPastDays] wrote down were written anew, once: until 1.6.2 a daily
+         * bucket counted by the time an app was visible, which can run on through the night.
+         */
+        var pastDaysRebuilt: Boolean by DataStoreProperty(
+            booleanPreferencesKey("UsageStatsRepository_pastDaysRebuilt"), false
+        )
     }
 
     private val lastSnapshotDay by lazy { LastSnapshotDay() }
@@ -215,13 +223,26 @@ class UsageStatsRepository @Inject constructor(
         val known = dao.getRange(first, today.minusDays(1)).groupBy { it.date }
         // a row with counters only says nothing about the day's screen time
         fun isKnown(date: LocalDate) = known[date].orEmpty().any { it.totalTimeMs > 0L }
-        val missing = (1L..UsageStatsProvider.PAST_DAYS).map { today.minusDays(it) }.filterNot(::isKnown)
-        if (missing.isNotEmpty()) {
+        val past = (1L..UsageStatsProvider.PAST_DAYS).map { today.minusDays(it) }
+        val missing = past.filterNot(::isKnown)
+        // the days this wrote down before, which DetoxDroid did not see itself
+        val rebuild = if (lastSnapshotDay.pastDaysRebuilt) emptyList() else past.filter { date ->
+            isKnown(date) && known[date].orEmpty().all { it.launchCount == 0 && it.sessionCount == 0 }
+        }
+        if (missing.isNotEmpty() || rebuild.isNotEmpty()) {
             val days = UsageStatsProvider.queryDailyUsage(UsageStatsProvider.PAST_DAYS + 1).toMap()
             // without usage access there is nothing at all, and it may be granted later today
             if (days.values.all { it.isEmpty() }) return
             val rows = missing.flatMap { date -> pastDayRows(date, days[date].orEmpty(), known[date].orEmpty()) }
             if (rows.isNotEmpty()) dao.upsertAll(rows)
+            rebuild.forEach { date ->
+                // a day the system no longer has stays as it was
+                val anew = pastDayRows(date, days[date].orEmpty(), emptyList())
+                if (anew.isEmpty()) return@forEach
+                dao.deleteForDate(date)
+                dao.upsertAll(anew)
+            }
+            lastSnapshotDay.pastDaysRebuilt = true
         }
         pastDaysKeptOn = today
     }

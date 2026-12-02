@@ -15,20 +15,28 @@ import java.util.Calendar
 /**
  * How long an app was actually on screen.
  *
- * Android counts two different things. [UsageStats.totalTimeInForeground] is the time an activity
- * spent resumed, which keeps running while the app sits behind the lock screen, a dialog or the
- * share sheet. [UsageStats.totalTimeVisible] is the time the app's window was really visible, and
- * it is what the system's own screen-time figures are built from. Reporting the first one is why
- * our numbers read higher than the ones the user can hold them up against.
+ * Android counts two different things, and each of them overcounts at times.
+ * [UsageStats.totalTimeInForeground] is the time an activity spent resumed, which keeps running
+ * while the app sits behind a dialog or the share sheet. [UsageStats.totalTimeVisible] is the time
+ * its window counted as visible, which keeps running when an activity is paused and never logged
+ * as stopped: on a Pixel, a Reddit left that way at night was visible for seven hours of sleep. On
+ * screen is what both agree on, so the smaller one counts.
  *
  * Visible time only exists from Android 10; below that there is nothing better to use.
  */
 val UsageStats.screenTimeMs: Long
     get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        totalTimeVisible.takeIf { it > 0 } ?: totalTimeInForeground
+        screenTimeOf(totalTimeVisible, totalTimeInForeground)
     } else {
         totalTimeInForeground
     }
+
+/** The smaller of the two times, where both are known, see [screenTimeMs]. */
+internal fun screenTimeOf(visibleMs: Long, foregroundMs: Long): Long = when {
+    visibleMs <= 0L -> foregroundMs
+    foregroundMs <= 0L -> visibleMs
+    else -> minOf(visibleMs, foregroundMs)
+}
 
 object UsageStatsProvider {
 

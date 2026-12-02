@@ -1,0 +1,4 @@
+### Release v1.6.3
+
+🐛 Bug Fixes
+- count the smaller of visible and foreground time

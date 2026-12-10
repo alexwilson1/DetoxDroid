@@ -236,4 +236,41 @@ class ForegroundAppMonitorTest {
             monitor.settle(nowMs = 6_300) { "com.android.systemui" }
         )
     }
+
+    @Test
+    fun anAppThatTurnsOutToCoverTheScreenCountsAsFullScreenFromThen() {
+        val monitor = monitor()
+        // Instagram, opened from the home screen, at times says it is not full screen
+        monitor.onWindow(window("com.instagram.android", isFullScreen = false), nowMs = 1_000)
+        assertTrue(monitor.confirmFullScreen("com.instagram.android"))
+        // once confirmed, there is nothing more to confirm, and a full-screen event that follows
+        // is the same app rather than another switch
+        assertEquals(false, monitor.confirmFullScreen("com.instagram.android"))
+        assertEquals(
+            ForegroundDecision.Unchanged,
+            monitor.onWindow(window("com.instagram.android"), nowMs = 2_000)
+        )
+    }
+
+    @Test
+    fun onlyTheAppInFrontCanBeConfirmed() {
+        val monitor = monitor()
+        monitor.onWindow(window("com.instagram.android", isFullScreen = false), nowMs = 1_000)
+        assertEquals(false, monitor.confirmFullScreen("com.reddit.frontpage"))
+        monitor.onWindow(window("com.android.chrome"), nowMs = 5_000)
+        assertEquals(false, monitor.confirmFullScreen("com.instagram.android"))
+    }
+
+    @Test
+    fun aWindowCoversTheScreenWithAllItsWidthAndMostOfItsHeight() {
+        // the whole screen, and the screen without the bars an app may leave free
+        assertTrue(ForegroundAppMonitor.coversScreen(1008, 2244, 1008, 2244))
+        assertTrue(ForegroundAppMonitor.coversScreen(1008, 2100, 1008, 2244))
+        // a sheet over the bottom half, a dialog, a picture-in-picture window
+        assertEquals(false, ForegroundAppMonitor.coversScreen(1008, 1100, 1008, 2244))
+        assertEquals(false, ForegroundAppMonitor.coversScreen(800, 1200, 1008, 2244))
+        assertEquals(false, ForegroundAppMonitor.coversScreen(400, 225, 1008, 2244))
+        // a screen of unknown size says nothing
+        assertEquals(false, ForegroundAppMonitor.coversScreen(1008, 2244, 0, 0))
+    }
 }

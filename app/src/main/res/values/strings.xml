@@ -101,7 +101,7 @@
     <string name="home_state_braking">Brake on until %s</string>
     <string name="home_state_inactive">Stopped</string>
     <string name="home_screenTime_today">Slop time today</string>
-    <string name="home_restrictedApps_today">Screen time in restricted apps today</string>
+    <string name="home_restrictedApps_today">Slop time today</string>
     <string name="home_restrictedApps_none">No time in your restricted apps today.</string>
     <string name="home_screenTime_unavailable">Screen time unavailable</string>
     <string name="home_screenTime_allLeftOut">Everything you used today is left out of the numbers.</string>
@@ -785,7 +785,7 @@
     <string name="widget_today_name">Screen time</string>
     <string name="widget_today_description">Today\'s screen time, unlocks and scroll distance. Pull it bigger and it adds your most used apps and what\'s left of your budgets.</string>
     <string name="widget_today_screenTime">slop time</string>
-    <string name="widget_today_restrictedApps">restricted screen time</string>
+    <string name="widget_today_restrictedApps">slop time</string>
     <string name="widget_today_scrolled">scrolled</string>
     <string name="widget_today_noApps">No app used yet today</string>
     <string name="widget_today_noRestrictedApps">No restricted app used yet today</string>

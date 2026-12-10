@@ -43,4 +43,17 @@ class UsageTimerMathTest {
     fun `without a budget there is nothing to show`() {
         assertNull(UsageTimerMath.mostUrgentBudget(emptyList(), emptyList()))
     }
+
+    @Test
+    fun `the box is kept inside the area it may be in`() {
+        // a box 100 wide in an area from 20 to 1060
+        assertEquals(20, UsageTimerMath.keepInside(-300, 100, 20, 1060))
+        assertEquals(500, UsageTimerMath.keepInside(500, 100, 20, 1060))
+        assertEquals(960, UsageTimerMath.keepInside(1200, 100, 20, 1060))
+    }
+
+    @Test
+    fun `a box wider than the area starts at its edge`() {
+        assertEquals(20, UsageTimerMath.keepInside(400, 2000, 20, 1060))
+    }
 }

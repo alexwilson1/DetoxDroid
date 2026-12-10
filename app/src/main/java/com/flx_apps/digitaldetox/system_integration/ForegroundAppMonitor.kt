@@ -63,6 +63,15 @@ class ForegroundAppMonitor(
         const val DEFAULT_SETTLE_WINDOW_MS = 300L
 
         /**
+         * Whether a window [width] by [height] covers a screen [screenWidth] by [screenHeight]: all
+         * of its width and most of its height, which leaves room for the bars an app may draw
+         * around. A dialog, a sheet or a picture-in-picture window does not.
+         */
+        fun coversScreen(width: Int, height: Int, screenWidth: Int, screenHeight: Int): Boolean =
+            screenWidth > 0 && screenHeight > 0 &&
+                    width >= screenWidth * 0.9 && height >= screenHeight * 0.8
+
+        /**
          * Class-name prefixes of transient system surfaces (keyboard, volume dialog, the share
          * sheet) whose window events must not be treated as "an app was opened".
          *
@@ -125,6 +134,20 @@ class ForegroundAppMonitor(
     /** @see alwaysSettlingPackages */
     fun settleForPackages(packageNames: Collection<String>) {
         alwaysSettlingPackages += packageNames
+    }
+
+    /**
+     * The app in front turned out to cover the screen, although the window event it came with
+     * said it did not (Instagram does this, and may not send another; the service sees it from the
+     * windows on screen, see DetoxDroidAccessibilityService.notFullScreenApp). From now on it counts as
+     * full screen, so a full-screen event that does follow is not taken for another switch.
+     * @return whether this changes anything: [packageName] is still in front and was not counted
+     * as full screen yet
+     */
+    fun confirmFullScreen(packageName: String): Boolean {
+        if (packageName != currentPackage || currentIsFullScreen) return false
+        currentIsFullScreen = true
+        return true
     }
 
     /**

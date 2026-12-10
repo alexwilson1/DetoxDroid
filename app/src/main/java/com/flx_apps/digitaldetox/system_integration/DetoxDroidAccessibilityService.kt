@@ -7,13 +7,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Point
+import android.graphics.Rect
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Browser
 import android.view.KeyEvent
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -150,6 +155,76 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
             ?.let { dispatchForegroundApp(it) }
     }
 
+    /**
+     * The app that came to the front with a window event saying it does not cover the screen, and
+     * that the gray step left alone for that (see [GrayscaleAppsFeature.ignoreNonFullScreenApps]),
+     * until it turns out to cover the screen or is left. Main thread only.
+     *
+     * Usually the app's own full-screen window follows and is taken as an upgrade, see
+     * [ForegroundAppMonitor]. Some apps never send one: Instagram, opened from the home screen,
+     * at times reports only a window that is "not full screen" and then nothing more, so it
+     * stayed in color until the user moved to another of its screens. So while an app is pending
+     * here, every change to the windows on screen (one added, removed, moved, resized, made
+     * active; [AccessibilityEvent.TYPE_WINDOWS_CHANGED]) is a chance to see that it covers the
+     * screen after all. No timing is assumed: the window is judged the moment the system says it
+     * changed, and as long as it takes.
+     */
+    private var notFullScreenApp: String? = null
+
+    /**
+     * Starts or ends the watch of [notFullScreenApp] for an app that was just handed to the
+     * features. Its window may already cover the screen, in which case no change may follow, so
+     * it is judged once right away as well.
+     */
+    private fun watchFullScreen(app: String, isFullScreen: Boolean) {
+        notFullScreenApp = if (isFullScreen) null else app
+        if (!isFullScreen) onWindowsChanged()
+    }
+
+    /** The windows on screen changed: the app in [notFullScreenApp] may cover the screen now. */
+    private fun onWindowsChanged() {
+        val app = notFullScreenApp ?: return
+        if (isWatchOver(app)) notFullScreenApp = null
+    }
+
+    /**
+     * Whether there is nothing more to watch for [app]: it covers the screen and has been handed
+     * to the features again as full screen, or it is no longer in front, or the gray step took it
+     * anyway. False while it may still turn out to cover the screen.
+     */
+    private fun isWatchOver(app: String): Boolean {
+        if (foregroundAppMonitor.currentPackage != app) return true
+        if (!GrayscaleAppsFeature.skippedForNotFullScreen) return true
+        val screen = screenSize()
+        val bounds = Rect()
+        val covering = runCatching { windows }.getOrNull().orEmpty().firstOrNull { window ->
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@firstOrNull false
+            window.getBoundsInScreen(bounds)
+            // the size first: it costs nothing, the package is a call into the app
+            ForegroundAppMonitor.coversScreen(bounds.width(), bounds.height(), screen.x, screen.y) &&
+                    runCatching { window.root?.packageName?.toString() }.getOrNull() == app
+        } ?: return false
+        covering.getBoundsInScreen(bounds)
+        if (!foregroundAppMonitor.confirmFullScreen(app)) return true
+        Timber.d(
+            "foreground: $app covers the screen (%dx%d of %dx%d), although its window event said not",
+            bounds.width(), bounds.height(), screen.x, screen.y
+        )
+        redispatchForegroundApp()
+        return true
+    }
+
+    /** The size of the whole screen, the bars included. */
+    private fun screenSize(): Point {
+        val manager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = manager.currentWindowMetrics.bounds
+            Point(bounds.width(), bounds.height())
+        } else {
+            Point().also { @Suppress("DEPRECATION") manager.defaultDisplay.getRealSize(it) }
+        }
+    }
+
     /** The package of the window the user is in, as the system has it right now. */
     private fun packageInFront(): String? =
         kotlin.runCatching { rootInActiveWindow?.packageName?.toString() }
@@ -260,6 +335,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
     fun forgetForegroundPackage() {
         mainHandler.removeCallbacks(settleForegroundApp)
         foregroundAppMonitor.forget()
+        notFullScreenApp = null
         websiteMonitor.reset()
         dispatchedSubject = null
         updateWebsiteEvents(false)
@@ -416,6 +492,11 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      * occurs. It forwards the event to the [FeaturesProvider.activeFeatures] for processing.
      */
     override fun onAccessibilityEvent(accessibilityEvent: AccessibilityEvent) {
+        if (accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            // only acted on while an app is in front as "not full screen", see notFullScreenApp
+            onWindowsChanged()
+            return
+        }
         if (accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             // only asked for while a browser is in front, see updateWebsiteEvents
             websiteMonitor.onContentChanged(accessibilityEvent.packageName)
@@ -578,6 +659,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         dispatchToFeatures(foreground.subject, accessibilityEvent)
         ColorTimeTracker.onForeground(packageName, foreground.page)
         offerColor()
+        watchFullScreen(packageName, accessibilityEvent.isFullScreen)
     }
 
     /** Hands [subject] to the active [OnAppOpenedSubscriptionFeature]s a pause does not suspend. */

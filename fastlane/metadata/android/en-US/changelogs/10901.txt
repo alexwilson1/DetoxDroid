@@ -1,0 +1,4 @@
+### Release v1.9.1
+
+🐛 Bug Fixes
+- an app that only says it is not full screen still turns gray

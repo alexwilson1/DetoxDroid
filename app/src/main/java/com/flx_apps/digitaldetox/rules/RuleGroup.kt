@@ -120,6 +120,13 @@ class RuleGroup internal constructor(val id: GroupId) :
     /** Whether the apps are kept out of reach once the budget is used, or always without one. */
     var locks: Boolean by DataStoreProperty(booleanPreferencesKey("${id}_locks"), false)
 
+    /**
+     * Whether a timer floats over the group's apps, counting this session, today in the app and
+     * the group's budget, see [com.flx_apps.digitaldetox.system_integration.UsageTimerOverlay].
+     * Not a [Step]: it holds nothing back, it only shows the time.
+     */
+    var showsTimer: Boolean by DataStoreProperty(booleanPreferencesKey("${id}_showsTimer"), false)
+
     val hasBudget: Boolean get() = budgetMs > 0L
 
     val waits: Boolean get() = waitBeforeOpeningMs > 0L

@@ -14,6 +14,7 @@ import com.flx_apps.digitaldetox.features.PauseButtonFeature
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidAccessibilityService
 import com.flx_apps.digitaldetox.system_integration.DetoxDroidState
 import com.flx_apps.digitaldetox.system_integration.ScreenTimeSurfaces
+import com.flx_apps.digitaldetox.system_integration.UsageTimerOverlay
 import com.flx_apps.digitaldetox.websites.WebPage
 import com.flx_apps.digitaldetox.websites.Websites
 import com.flx_apps.digitaldetox.workers.ServiceReliabilityScheduler
@@ -115,6 +116,8 @@ object Rules {
         // a pause suspends the steps, and the time under one is not counted against a budget
         // either, as it was not when the features counted for themselves
         GroupBudgets.onForeground(if (PauseButtonFeature.isPausing()) emptyList() else foreground.groups())
+        // after the budgets, so the timer reads them with the new session already running
+        UsageTimerOverlay.onForeground(foreground)
         return foreground
     }
 
@@ -123,6 +126,7 @@ object Rules {
         ColorAllowance.end(BypassEnd.SUPERSEDED)
         current = null
         GroupBudgets.stopAll()
+        UsageTimerOverlay.onForeground(null)
     }
 
     /**

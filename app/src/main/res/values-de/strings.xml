@@ -386,6 +386,15 @@
     <string name="ruleGroups_today_lockedAt">Gesperrt ab %s</string>
 
     <string name="ruleGroups_steps_title">Was passiert</string>
+    <string name="ruleGroups_timer_title">Timer auf dem Bildschirm</string>
+    <string name="ruleGroups_timer_off">Ein Timer über diesen Apps, der jede Millisekunde zählt</string>
+    <string name="ruleGroups_timer_on">Zählt diese Sitzung und heute, auf die Millisekunde. Zieh ihn, wohin du willst.</string>
+    <string name="ruleGroups_timer_on_budget">Zählt diese Sitzung, heute und das Budget, auf die Millisekunde. Wird weiß, sobald das Budget aufgebraucht ist.</string>
+    <string name="usageTimer_session">Diese Sitzung</string>
+    <string name="usageTimer_appToday">Heute · diese App</string>
+    <string name="usageTimer_budget_day">%1$s · %2$s am Tag</string>
+    <string name="usageTimer_budget_hour">%1$s · %2$s pro Stunde</string>
+    <string name="usageTimer_over">Budget aufgebraucht · %1$s</string>
     <string name="ruleGroups_step_wait">Vor dem Öffnen warten</string>
     <string name="ruleGroups_step_wait_on">%s bei jedem Öffnen</string>
     <string name="ruleGroups_step_wait_off">Ein Moment, um es dir anders zu überlegen</string>

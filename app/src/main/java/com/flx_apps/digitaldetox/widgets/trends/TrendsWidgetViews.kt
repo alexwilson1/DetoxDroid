@@ -67,7 +67,8 @@ internal class TrendsWidgetViews(
     private val shownDayMs = summary.dayMs.drop(firstDay)
     private val days = bars(
         shownDayMs, AppPart::dayMs, emphasizeLast = true, offset = firstDay,
-        goalMs = summary.dailyGoalMs, axisMs = summary.dayAxisMs
+        goalMs = summary.dailyGoalMs, axisMs = summary.dayAxisMs,
+        overIndex = if (summary.todayOverGoal) shownDayMs.lastIndex else null
     )
     private val combined = combinedBars(split = true)
 
@@ -216,13 +217,16 @@ internal class TrendsWidgetViews(
     /** A chart in layers: the ground and the grid, and the bars by color. */
     private inner class Chart(val width: Int, val split: Boolean) {
         val base = Layer(R.id.widget_trends_layer_base)
+
+        /** Today past the daily goal, in red. */
+        val over = Layer(R.id.widget_trends_layer_over)
         private val plain = Layer(R.id.widget_trends_layer_plain)
         private val apps = listOf(
             R.id.widget_trends_layer_1, R.id.widget_trends_layer_2, R.id.widget_trends_layer_3
         ).map { Layer(it) }
         private val other = Layer(R.id.widget_trends_layer_other)
         private val goal = Layer(R.id.widget_trends_layer_goal)
-        val layers = listOf(base, plain) + apps + other + goal
+        val layers = listOf(base, over, plain) + apps + other + goal
 
         init {
             // a line for each number of the axis beside it, see setAxis
@@ -299,12 +303,22 @@ internal class TrendsWidgetViews(
     private fun bars(
         values: List<Long?>, partsOf: (AppPart) -> List<Long>?, emphasizeLast: Boolean,
         offset: Int = 0, goalMs: Long? = null, axisMs: Long = TrendsSummary.axisMax(values),
+        overIndex: Int? = null,
     ): Chart {
         val chart = Chart(WIDTH_PX, hasApps)
         val max = axisMs.toFloat()
         val slot = WIDTH_PX / values.size.toFloat()
         values.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
+            if (index == overIndex) {
+                // past the goal: one red bar, the share of each app gives way to that
+                val height = (HEIGHT_PX * value / max).coerceAtLeast(SLIVER_PX)
+                chart.over.rect(
+                    index * slot + slot * 0.12f, HEIGHT_PX - height, (index + 1) * slot - slot * 0.12f,
+                    HEIGHT_PX.toFloat(), 255, RADIUS_PX
+                )
+                return@forEachIndexed
+            }
             chart.bar(
                 index * slot + slot * 0.12f, (index + 1) * slot - slot * 0.12f, value, max,
                 sharesAt(offset + index, partsOf),
@@ -340,7 +354,12 @@ internal class TrendsWidgetViews(
         val right = ROW_WIDTH_PX.toFloat()
         summary.dayMs.last()?.let {
             val height = (HEIGHT_PX * it / max).coerceAtLeast(SLIVER_PX)
-            chart.base.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 56, RADIUS_PX)
+            // red behind today's hours once the day is past the goal
+            if (summary.todayOverGoal) {
+                chart.over.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 110, RADIUS_PX)
+            } else {
+                chart.base.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 56, RADIUS_PX)
+            }
         }
         // over the days and today's bar behind the hours, which share the days' scale
         summary.dailyGoalMs?.let { chart.goalLine(0f, right, it, max) }

@@ -114,4 +114,16 @@ class TrendsSummaryTest {
         assertEquals(30 * 60_000L, summary(days).dayAxisMs)
         assertEquals(60 * 60_000L, TrendsSummary(null, days, 0, dailyGoalMs = 60 * 60_000L).dayAxisMs)
     }
+
+    @Test
+    fun todayIsOverTheGoalOnlyOncePastIt() {
+        val goal = 30 * 60_000L
+        fun today(ms: Long?) = TrendsSummary(null, listOf(50 * 60_000L, ms), 0, dailyGoalMs = goal)
+        // an earlier day past the goal does not count, nor today right at it
+        assertEquals(false, today(20 * 60_000L).todayOverGoal)
+        assertEquals(false, today(goal).todayOverGoal)
+        assertEquals(true, today(goal + 1).todayOverGoal)
+        assertEquals(false, today(null).todayOverGoal)
+        assertEquals(false, summary(listOf(90 * 60_000L)).todayOverGoal)
+    }
 }

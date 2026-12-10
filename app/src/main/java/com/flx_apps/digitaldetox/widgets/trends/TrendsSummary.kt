@@ -48,6 +48,13 @@ data class TrendsSummary(
      */
     val dailyGoalMs: Long? = null,
 ) {
+    /** Whether today is past the daily goal, which turns its bar red. */
+    val todayOverGoal: Boolean
+        get() {
+            val goal = dailyGoalMs ?: return false
+            return (dayMs.lastOrNull() ?: 0L) > goal
+        }
+
     /** What the day bars' axis goes up to: the days, and the goal so its line is on the chart. */
     val dayAxisMs: Long get() = axisMax(dayMs + dailyGoalMs)
 

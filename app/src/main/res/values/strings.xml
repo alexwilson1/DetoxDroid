@@ -430,6 +430,10 @@
     <string name="usageTimer_budget_day">%1$s · %2$s a day</string>
     <string name="usageTimer_budget_hour">%1$s · %2$s an hour</string>
     <string name="usageTimer_over">Budget used up · %1$s</string>
+    <string name="usageTimer_over_short">%1$s over</string>
+    <string name="ruleGroups_timer_look_full">Full</string>
+    <string name="ruleGroups_timer_look_pill">Pill</string>
+    <string name="ruleGroups_timer_look_note">The pill shows this session and today in the app side by side, and how far over once the budget is used up. The look is the same for every group.</string>
     <string name="ruleGroups_step_wait">Wait before opening</string>
     <string name="ruleGroups_step_wait_on">%s at each open</string>
     <string name="ruleGroups_step_wait_off">A moment to change your mind</string>

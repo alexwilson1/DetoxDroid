@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
@@ -50,6 +51,9 @@ import java.util.concurrent.Executors
  * the user is. Not red: the box is mostly seen on a screen that is gray. A group that locks its
  * apps at that point takes the box away with the app.
  *
+ * As a [pill], it is one small line instead: this session and today in the app side by side, the
+ * session giving way to how far over once a budget is used up.
+ *
  * It is an accessibility overlay of the service, so it needs nothing granted beyond what keeps
  * DetoxDroid running.
  * [Rules] tells it about every change of what is in front; everything runs on the main thread.
@@ -61,6 +65,12 @@ object UsageTimerOverlay {
     /** The position of the box on screen, the same for every app and kept across restarts. */
     private var positionX: Int by DataStoreProperty(intPreferencesKey("usageTimer_x"), 32)
     private var positionY: Int by DataStoreProperty(intPreferencesKey("usageTimer_y"), 160)
+
+    /**
+     * Whether the timer is a small pill rather than the full box, the same for every group. Read
+     * when the timer comes up, which is never while DetoxDroid's own screens are in front.
+     */
+    var pill: Boolean by DataStoreProperty(booleanPreferencesKey("usageTimer_pill"), false)
 
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -272,7 +282,11 @@ object UsageTimerOverlay {
         if (views.budgetLabel.text.toString() != budgetLabel) views.budgetLabel.text = budgetLabel
         val overMs = usedMs - group.budgetMs
         setOverBudget(views, context, group.takeIf { overMs >= 0L })
-        if (overMs >= 0L) views.over.text = "+" + UsageTimerMath.format(overMs)
+        if (overMs >= 0L) {
+            val over = "+" + UsageTimerMath.format(overMs)
+            // the pill has no line above to say what it counts
+            views.over.text = if (views.pill) context.getString(R.string.usageTimer_over_short, over) else over
+        }
     }
 
     /** Switches between the normal look and the one for a budget that is used up. */
@@ -287,8 +301,11 @@ object UsageTimerOverlay {
         views.applyStyle(over)
     }
 
-    /** The views of the box, and its two looks. */
-    private class TimerViews(context: Context) {
+    /**
+     * The views of the box, and its two looks. As a [pill], one line without labels: the session
+     * (or how far over, once a budget is used up) beside today in the app.
+     */
+    private class TimerViews(context: Context, val pill: Boolean) {
         private val density = context.resources.displayMetrics.density
         private fun dp(value: Int) = (value * density).toInt()
 
@@ -312,28 +329,42 @@ object UsageTimerOverlay {
         }
 
         private val sessionLabel = label(context, context.getString(R.string.usageTimer_session))
-        val session = value(context, 18f)
+        val session = value(context, if (pill) 12f else 18f)
         private val appTodayLabel =
             label(context, context.getString(R.string.usageTimer_appToday), topPaddingDp = 4)
-        val appToday = value(context, 13f)
+        val appToday = value(context, if (pill) 12f else 13f)
         val budgetLabel = label(context, topPaddingDp = 4)
         val budget = value(context, 13f)
         val overLabel = label(context, topPaddingDp = 6)
-        val over = value(context, 16f)
+        val over = value(context, if (pill) 12f else 16f)
 
         /** The group [overLabel] names, so it is only written when that changes. */
         var overLabelGroupId: String? = null
 
-        private val background = GradientDrawable().apply { cornerRadius = dp(10).toFloat() }
+        // a pill is round at both ends, whatever its height
+        private val background =
+            GradientDrawable().apply { cornerRadius = dp(if (pill) 100 else 10).toFloat() }
+
+        /** Between the two numbers of the pill. */
+        private val separator = TextView(context).apply {
+            text = " · "
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
 
         val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            orientation = if (pill) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            if (pill) setPadding(dp(10), dp(3), dp(10), dp(3))
+            else setPadding(dp(10), dp(6), dp(10), dp(6))
             background = this@TimerViews.background
             // the text changes on every frame; a screen reader would never stop talking
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            listOf(sessionLabel, session, appTodayLabel, appToday, budgetLabel, budget, overLabel, over)
-                .forEach(::addView)
+            if (pill) {
+                listOf(session, this@TimerViews.over, separator, appToday).forEach(::addView)
+            } else {
+                listOf(sessionLabel, session, appTodayLabel, appToday, budgetLabel, budget, overLabel, over)
+                    .forEach(::addView)
+            }
         }
 
         init {
@@ -344,11 +375,12 @@ object UsageTimerOverlay {
             val visibility = if (visible) View.VISIBLE else View.GONE
             if (appToday.visibility == visibility) return
             appTodayLabel.visibility = visibility
+            separator.visibility = visibility
             appToday.visibility = visibility
         }
 
         fun setBudgetVisible(visible: Boolean) {
-            val visibility = if (visible) View.VISIBLE else View.GONE
+            val visibility = if (visible && !pill) View.VISIBLE else View.GONE
             if (budget.visibility == visibility) return
             budgetLabel.visibility = visibility
             budget.visibility = visibility
@@ -356,10 +388,11 @@ object UsageTimerOverlay {
 
         /**
          * Normal: white on a dark box. Over budget: black on a white box with a black edge, a size
-         * up, and the line that counts how far over.
+         * up, and the line that counts how far over. The pill keeps its size and swaps the session
+         * for that line.
          */
         fun applyStyle(over: Boolean) {
-            val scale = if (over) 1.25f else 1f
+            val scale = if (over && !pill) 1.25f else 1f
             background.setColor(if (over) Color.argb(250, 255, 255, 255) else Color.argb(200, 0, 0, 0))
             background.setStroke(if (over) dp(2) else 0, Color.BLACK)
             labels.forEach {
@@ -370,16 +403,22 @@ object UsageTimerOverlay {
                 view.setTextColor(if (over) Color.BLACK else Color.WHITE)
                 view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * scale)
             }
+            separator.setTextColor(if (over) Color.argb(190, 0, 0, 0) else Color.argb(170, 255, 255, 255))
+            separator.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             val overVisibility = if (over) View.VISIBLE else View.GONE
-            overLabel.visibility = overVisibility
+            overLabel.visibility = if (pill) View.GONE else overVisibility
             this.over.visibility = overVisibility
+            if (pill) {
+                labels.forEach { it.visibility = View.GONE }
+                session.visibility = if (over) View.GONE else View.VISIBLE
+            }
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun addView(service: AccessibilityService): Boolean {
         val manager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val timerViews = TimerViews(service)
+        val timerViews = TimerViews(service, pill)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,

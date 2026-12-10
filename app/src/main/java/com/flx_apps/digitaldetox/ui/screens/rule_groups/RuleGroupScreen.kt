@@ -44,6 +44,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -90,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.flx_apps.digitaldetox.rules.ColorAllowance
 import com.flx_apps.digitaldetox.R
+import com.flx_apps.digitaldetox.system_integration.UsageTimerOverlay
 import com.flx_apps.digitaldetox.feature_types.Feature
 import com.flx_apps.digitaldetox.feature_types.FeatureScheduleRule
 import com.flx_apps.digitaldetox.feature_types.NeedsPermissionsFeature
@@ -1061,6 +1065,40 @@ private fun TimerCard(group: RuleGroup, onToggle: (Boolean) -> Unit) {
                 onCheckedChange = onToggle,
                 enabled = !locked,
                 modifier = Modifier.semantics { contentDescription = title }
+            )
+        }
+        if (group.showsTimer) {
+            // one look for every group, so it is read and written where the timer keeps it
+            var pill by remember { mutableStateOf(UsageTimerOverlay.pill) }
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 74.dp, end = 20.dp)
+            ) {
+                listOf(false, true).forEachIndexed { index, option ->
+                    SegmentedButton(
+                        selected = pill == option,
+                        enabled = !locked,
+                        onClick = {
+                            pill = option
+                            UsageTimerOverlay.pill = option
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                    ) {
+                        Text(
+                            stringResource(
+                                id = if (option) R.string.ruleGroups_timer_look_pill
+                                else R.string.ruleGroups_timer_look_full
+                            )
+                        )
+                    }
+                }
+            }
+            Text(
+                text = stringResource(id = R.string.ruleGroups_timer_look_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(start = 74.dp, end = 20.dp, top = 6.dp, bottom = 10.dp)
             )
         }
     }

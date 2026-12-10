@@ -395,6 +395,10 @@
     <string name="usageTimer_budget_day">%1$s · %2$s am Tag</string>
     <string name="usageTimer_budget_hour">%1$s · %2$s pro Stunde</string>
     <string name="usageTimer_over">Budget aufgebraucht · %1$s</string>
+    <string name="usageTimer_over_short">%1$s drüber</string>
+    <string name="ruleGroups_timer_look_full">Voll</string>
+    <string name="ruleGroups_timer_look_pill">Kompakt</string>
+    <string name="ruleGroups_timer_look_note">Kompakt zeigt nur diese Sitzung oder wie weit du über dem Budget bist. Das gilt für alle Gruppen.</string>
     <string name="ruleGroups_step_wait">Vor dem Öffnen warten</string>
     <string name="ruleGroups_step_wait_on">%s bei jedem Öffnen</string>
     <string name="ruleGroups_step_wait_off">Ein Moment, um es dir anders zu überlegen</string>

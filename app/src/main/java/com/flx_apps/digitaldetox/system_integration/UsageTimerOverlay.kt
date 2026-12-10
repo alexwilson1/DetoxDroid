@@ -24,7 +24,6 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
@@ -68,10 +67,6 @@ object UsageTimerOverlay {
 
     /** How far the box stays from the status bar, the navigation bar and the screen's sides. */
     private const val EDGE_MARGIN_DP = 8
-
-    /** The position of the box on screen, the same for every app and kept across restarts. */
-    private var positionX: Int by DataStoreProperty(intPreferencesKey("usageTimer_x"), 32)
-    private var positionY: Int by DataStoreProperty(intPreferencesKey("usageTimer_y"), 160)
 
     /**
      * Whether the timer is a small pill rather than the full box, the same for every group. Read
@@ -475,12 +470,16 @@ object UsageTimerOverlay {
         ).apply {
             // from the screen's top left, so the position means the same in every language
             gravity = Gravity.TOP or Gravity.LEFT
-            x = positionX
-            y = positionY
+            // the top middle, once the box knows how wide it is (see below); hidden until then
+            val visible = visibleArea(service, manager)
+            x = visible.left
+            y = visible.top
         }
+        timerViews.root.alpha = 0f
 
-        // dragged with a finger; where it is let go is where it shows from then on. It stops at
-        // the edges of what can be seen, see visibleArea
+        // every session starts at the top middle. Dragged with a finger, it goes where it is let
+        // go, for this session only, and stops at the edges of what can be seen, see visibleArea
+        var dragged = false
         var startX = 0
         var startY = 0
         var touchStartX = 0f
@@ -497,6 +496,7 @@ object UsageTimerOverlay {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    dragged = true
                     params.x = UsageTimerMath.keepInside(
                         startX + (event.rawX - touchStartX).toInt(), view.width, area.left, area.right
                     )
@@ -505,18 +505,12 @@ object UsageTimerOverlay {
                     )
                     runCatching { manager.updateViewLayout(view, params) }
                 }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    positionX = params.x
-                    positionY = params.y
-                }
             }
             true
         }
 
         // once its size is known, and whenever it changes (the box grows once a budget is used
-        // up), it is moved back inside what can be seen if it reaches past it. Where the user put
-        // it stays as it was, for the next time it is small again
+        // up): at the top middle until the user drags it, and inside what can be seen after that
         timerViews.root.addOnLayoutChangeListener { view, left, top, right, bottom,
                                                     oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
@@ -526,8 +520,17 @@ object UsageTimerOverlay {
             view.post {
                 if (views?.root !== view) return@post
                 val visible = visibleArea(service, manager)
-                val x = UsageTimerMath.keepInside(params.x, view.width, visible.left, visible.right)
-                val y = UsageTimerMath.keepInside(params.y, view.height, visible.top, visible.bottom)
+                view.alpha = 1f
+                val x = if (dragged) {
+                    UsageTimerMath.keepInside(params.x, view.width, visible.left, visible.right)
+                } else {
+                    UsageTimerMath.centered(view.width, visible.left, visible.right)
+                }
+                val y = if (dragged) {
+                    UsageTimerMath.keepInside(params.y, view.height, visible.top, visible.bottom)
+                } else {
+                    visible.top
+                }
                 if (x == params.x && y == params.y) return@post
                 params.x = x
                 params.y = y
@@ -571,6 +574,10 @@ internal object UsageTimerMath {
      */
     fun keepInside(position: Int, size: Int, start: Int, end: Int): Int =
         if (size >= end - start) start else position.coerceIn(start, end - size)
+
+    /** Where something [size] long starts to sit in the middle between [start] and [end]. */
+    fun centered(size: Int, start: Int, end: Int): Int =
+        keepInside(start + (end - start - size) / 2, size, start, end)
 
     fun mostUrgentBudget(budgetsMs: List<Long>, usedMs: List<Long>): Int? =
         budgetsMs.indices.minByOrNull { budgetsMs[it] - usedMs[it] }

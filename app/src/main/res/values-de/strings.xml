@@ -388,7 +388,7 @@
     <string name="ruleGroups_steps_title">Was passiert</string>
     <string name="ruleGroups_timer_title">Timer auf dem Bildschirm</string>
     <string name="ruleGroups_timer_off">Ein Timer über diesen Apps, der jede Millisekunde zählt</string>
-    <string name="ruleGroups_timer_on">Zählt diese Sitzung und heute, auf die Millisekunde. Zieh ihn, wohin du willst.</string>
+    <string name="ruleGroups_timer_on">Zählt diese Sitzung und heute, auf die Millisekunde. Startet oben in der Mitte; für die Sitzung kannst du ihn wegziehen.</string>
     <string name="ruleGroups_timer_on_budget">Zählt diese Sitzung, heute und das Budget, auf die Millisekunde. Wird weiß, sobald das Budget aufgebraucht ist.</string>
     <string name="usageTimer_session">Diese Sitzung</string>
     <string name="usageTimer_appToday">Heute · diese App</string>

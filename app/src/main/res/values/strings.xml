@@ -423,7 +423,7 @@
     <string name="ruleGroups_steps_title">What happens</string>
     <string name="ruleGroups_timer_title">Timer on screen</string>
     <string name="ruleGroups_timer_off">A timer over these apps that counts every millisecond</string>
-    <string name="ruleGroups_timer_on">Counts this session and today, to the millisecond. Drag it where you like.</string>
+    <string name="ruleGroups_timer_on">Counts this session and today, to the millisecond. Starts at the top middle; drag it aside for the session.</string>
     <string name="ruleGroups_timer_on_budget">Counts this session, today and the budget, to the millisecond. Turns white once the budget is used up.</string>
     <string name="usageTimer_session">This session</string>
     <string name="usageTimer_appToday">Today · this app</string>

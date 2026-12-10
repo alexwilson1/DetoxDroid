@@ -1,0 +1,4 @@
+### Release v1.8.1
+
+🐛 Bug Fixes
+- keep the timer where it can be seen

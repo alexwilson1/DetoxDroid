@@ -1,0 +1,6 @@
+### Release v1.7.0
+
+✨ New Features
+- today's bar turns red once it is past the daily goal
+- a dashed line for the daily goal on the trends chart
+- a timer over a group's apps that counts to the millisecond

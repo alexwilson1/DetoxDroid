@@ -1,0 +1,5 @@
+### Release v1.8.0
+
+✨ New Features
+- the pill shows today in the app beside the session
+- a pill, for a timer that stays out of the way

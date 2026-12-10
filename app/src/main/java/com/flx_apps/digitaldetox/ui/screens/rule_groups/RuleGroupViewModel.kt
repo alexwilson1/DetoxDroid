@@ -85,6 +85,8 @@ class RuleGroupViewModel @Inject constructor(
 
     fun setScrollBreakAfterMs(ms: Long) = edit { scrollBreakAfterMs = ms }
 
+    fun setShowsTimer(on: Boolean) = edit { showsTimer = on }
+
     private fun edit(change: RuleGroup.() -> Unit) {
         val group = group ?: return
         group.change()

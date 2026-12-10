@@ -100,8 +100,8 @@
     <string name="home_state_paused">Paused until %s</string>
     <string name="home_state_braking">Brake on until %s</string>
     <string name="home_state_inactive">Stopped</string>
-    <string name="home_screenTime_today">Screen time today</string>
-    <string name="home_restrictedApps_today">Screen time in restricted apps today</string>
+    <string name="home_screenTime_today">Slop time today</string>
+    <string name="home_restrictedApps_today">Slop time today</string>
     <string name="home_restrictedApps_none">No time in your restricted apps today.</string>
     <string name="home_screenTime_unavailable">Screen time unavailable</string>
     <string name="home_screenTime_allLeftOut">Everything you used today is left out of the numbers.</string>
@@ -421,6 +421,15 @@
 
     <!-- the steps, in the order they take hold -->
     <string name="ruleGroups_steps_title">What happens</string>
+    <string name="ruleGroups_timer_title">Timer on screen</string>
+    <string name="ruleGroups_timer_off">A timer over these apps that counts every millisecond</string>
+    <string name="ruleGroups_timer_on">Counts this session and today, to the millisecond. Drag it where you like.</string>
+    <string name="ruleGroups_timer_on_budget">Counts this session, today and the budget, to the millisecond. Turns white once the budget is used up.</string>
+    <string name="usageTimer_session">This session</string>
+    <string name="usageTimer_appToday">Today · this app</string>
+    <string name="usageTimer_budget_day">%1$s · %2$s a day</string>
+    <string name="usageTimer_budget_hour">%1$s · %2$s an hour</string>
+    <string name="usageTimer_over">Budget used up · %1$s</string>
     <string name="ruleGroups_step_wait">Wait before opening</string>
     <string name="ruleGroups_step_wait_on">%s at each open</string>
     <string name="ruleGroups_step_wait_off">A moment to change your mind</string>
@@ -775,8 +784,8 @@
     <string name="widget_style_summary">%1$s, background %2$s</string>
     <string name="widget_today_name">Screen time</string>
     <string name="widget_today_description">Today\'s screen time, unlocks and scroll distance. Pull it bigger and it adds your most used apps and what\'s left of your budgets.</string>
-    <string name="widget_today_screenTime">screen time</string>
-    <string name="widget_today_restrictedApps">restricted screen time</string>
+    <string name="widget_today_screenTime">slop time</string>
+    <string name="widget_today_restrictedApps">slop time</string>
     <string name="widget_today_scrolled">scrolled</string>
     <string name="widget_today_noApps">No app used yet today</string>
     <string name="widget_today_noRestrictedApps">No restricted app used yet today</string>

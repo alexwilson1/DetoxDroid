@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Info
@@ -312,6 +313,9 @@ fun RuleGroupScreen(
                             navViewModel.openRoute(NavigationRoutes.ManageFeature(feature.id))
                         }
                     ) }
+                }
+                item {
+                    key(revision) { TimerCard(group = group, onToggle = viewModel::setShowsTimer) }
                 }
                 item {
                     key(revision) { ScheduleCard(
@@ -996,6 +1000,69 @@ internal fun StepRow(
             enabled = enabled,
             modifier = Modifier.semantics { contentDescription = title }
         )
+    }
+}
+
+/**
+ * Whether a timer floats over the group's apps. Its own card rather than a row among the steps:
+ * the steps hold the apps back, the timer only shows the time.
+ */
+@Composable
+private fun TimerCard(group: RuleGroup, onToggle: (Boolean) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val locked = LocalSettingsLocked.current
+    val title = stringResource(id = R.string.ruleGroups_timer_title)
+    GroupCard(contentPadding = PaddingValues(vertical = 6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (locked) 0.5f else 1f)
+                .clickable(enabled = !locked) { onToggle(!group.showsTimer) }
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (group.showsTimer) colors.secondaryContainer
+                        else colors.surfaceContainerHighest
+                    )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Timer,
+                    contentDescription = null,
+                    tint = if (group.showsTimer) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp)
+            ) {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = stringResource(
+                        id = when {
+                            !group.showsTimer -> R.string.ruleGroups_timer_off
+                            group.hasBudget -> R.string.ruleGroups_timer_on_budget
+                            else -> R.string.ruleGroups_timer_on
+                        }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = group.showsTimer,
+                onCheckedChange = onToggle,
+                enabled = !locked,
+                modifier = Modifier.semantics { contentDescription = title }
+            )
+        }
     }
 }
 

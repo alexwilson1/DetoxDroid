@@ -1,5 +1,6 @@
 package com.flx_apps.digitaldetox
 
+import com.flx_apps.digitaldetox.rules.BudgetPeriod
 import com.flx_apps.digitaldetox.widgets.trends.TrendsSummary
 import com.flx_apps.digitaldetox.widgets.trends.TrendsSummary.Companion.HOUR_MS
 import com.flx_apps.digitaldetox.widgets.trends.TrendsWidgetTier
@@ -86,5 +87,43 @@ class TrendsSummaryTest {
         assertEquals(TrendsWidgetTier.LabeledRow, TrendsWidgetTier.pick(300f, 120f))
         assertEquals(TrendsWidgetTier.Day, TrendsWidgetTier.pick(300f, 160f))
         assertEquals(TrendsWidgetTier.Both, TrendsWidgetTier.pick(300f, 260f))
+    }
+
+    @Test
+    fun theDailyGoalAddsUpTheBudgetsPerDayAndLeavesOutThosePerHour() {
+        val goal = TrendsSummary.dailyGoalOf(
+            listOf(
+                BudgetPeriod.DAY to 30 * 60_000L,
+                BudgetPeriod.HOUR to 10 * 60_000L,
+                BudgetPeriod.DAY to 60 * 60_000L,
+            )
+        )
+        assertEquals(90 * 60_000L, goal)
+    }
+
+    @Test
+    fun withoutABudgetPerDayThereIsNoGoal() {
+        assertEquals(null, TrendsSummary.dailyGoalOf(listOf(BudgetPeriod.HOUR to 10 * 60_000L)))
+        assertEquals(null, TrendsSummary.dailyGoalOf(emptyList()))
+    }
+
+    @Test
+    fun theDayAxisReachesUpToAGoalAboveEveryDay() {
+        val days = listOf<Long?>(20 * 60_000L, null, 25 * 60_000L)
+        // the days alone fit under half an hour; the goal of an hour needs the axis to reach it
+        assertEquals(30 * 60_000L, summary(days).dayAxisMs)
+        assertEquals(60 * 60_000L, TrendsSummary(null, days, 0, dailyGoalMs = 60 * 60_000L).dayAxisMs)
+    }
+
+    @Test
+    fun todayIsOverTheGoalOnlyOncePastIt() {
+        val goal = 30 * 60_000L
+        fun today(ms: Long?) = TrendsSummary(null, listOf(50 * 60_000L, ms), 0, dailyGoalMs = goal)
+        // an earlier day past the goal does not count, nor today right at it
+        assertEquals(false, today(20 * 60_000L).todayOverGoal)
+        assertEquals(false, today(goal).todayOverGoal)
+        assertEquals(true, today(goal + 1).todayOverGoal)
+        assertEquals(false, today(null).todayOverGoal)
+        assertEquals(false, summary(listOf(90 * 60_000L)).todayOverGoal)
     }
 }

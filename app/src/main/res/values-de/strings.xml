@@ -392,8 +392,6 @@
     <string name="ruleGroups_timer_on_budget">Zählt diese Sitzung, heute und das Budget, auf die Millisekunde. Wird weiß, sobald das Budget aufgebraucht ist.</string>
     <string name="usageTimer_session">Diese Sitzung</string>
     <string name="usageTimer_appToday">Heute · diese App</string>
-    <string name="usageTimer_budget_day">%1$s · %2$s am Tag</string>
-    <string name="usageTimer_budget_hour">%1$s · %2$s pro Stunde</string>
     <string name="usageTimer_over">Budget aufgebraucht · %1$s</string>
     <string name="usageTimer_over_short">%1$s drüber</string>
     <string name="ruleGroups_timer_look_full">Voll</string>

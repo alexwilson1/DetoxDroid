@@ -24,12 +24,10 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.intPreferencesKey
 import com.flx_apps.digitaldetox.R
 import com.flx_apps.digitaldetox.data.DataStoreProperty
 import com.flx_apps.digitaldetox.features.PauseButtonFeature
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
-import com.flx_apps.digitaldetox.rules.BudgetPeriod
 import com.flx_apps.digitaldetox.rules.GroupBudgets
 import com.flx_apps.digitaldetox.rules.RuleGroup
 import com.flx_apps.digitaldetox.rules.Rules
@@ -43,17 +41,16 @@ import java.util.concurrent.Executors
 
 /**
  * A small box that floats over the apps of the groups that show a timer (see
- * [RuleGroup.showsTimer]) and that the user can drag anywhere. Its numbers tick up on every frame,
- * to the millisecond, so the time spent is felt rather than read:
+ * [RuleGroup.showsTimer]) and that the user can drag aside. Two numbers, no more, tick up on every
+ * frame, to the millisecond, so the time spent is felt rather than read:
  * - this session, from the moment the app came to the front,
  * - today in this app, the same number the home screen and the widget show: from the system's
  *   event log where usage access is granted, else as DetoxDroid measured it itself (see
- *   [TodaySummary.read]),
- * - the group's budget used so far, where the group has a budget (see [GroupBudgets]).
+ *   [TodaySummary.read]).
  *
- * Once a budget is used up, the box turns white with black text, grows, and counts how far over
- * the user is. Not red: the box is mostly seen on a screen that is gray. A group that locks its
- * apps at that point takes the box away with the app.
+ * Once a group's budget is used up (see [GroupBudgets]), the box turns white with black text,
+ * grows, and the session gives way to how far over the user is. Not red: the box is mostly seen on
+ * a screen that is gray. A group that locks its apps at that point takes the box away with the app.
  *
  * As a [pill], it is one small line instead: this session and today in the app side by side, the
  * session giving way to how far over once a budget is used up.
@@ -68,10 +65,6 @@ object UsageTimerOverlay {
 
     /** How far the box stays from the status bar, the navigation bar and the screen's sides. */
     private const val EDGE_MARGIN_DP = 8
-
-    /** The position of the box on screen, the same for every app and kept across restarts. */
-    private var positionX: Int by DataStoreProperty(intPreferencesKey("usageTimer_x"), 32)
-    private var positionY: Int by DataStoreProperty(intPreferencesKey("usageTimer_y"), 160)
 
     /**
      * Whether the timer is a small pill rather than the full box, the same for every group. Read
@@ -271,27 +264,13 @@ object UsageTimerOverlay {
         views.setAppTodayVisible(appTodayReadMs >= 0L)
         views.appToday.text = UsageTimerMath.format(appTodayReadMs + sinceRead)
 
+        // the budget itself is not shown, only that it is used up and by how much
         val group = budgetGroup
-        views.setBudgetVisible(group != null)
-        if (group == null) {
-            setOverBudget(views, context, null)
-            return
-        }
-        val usedMs = budgetUsedReadMs + sinceRead
-        views.budget.text = UsageTimerMath.format(usedMs)
-        val budgetLabel = context.getString(
-            if (group.budgetPeriod == BudgetPeriod.HOUR) R.string.usageTimer_budget_hour
-            else R.string.usageTimer_budget_day,
-            GroupTexts.name(context, group),
-            GroupTexts.duration(context, group.budgetMs)
-        )
-        // only when it changes: a new text lays the box out again
-        if (views.budgetLabel.text.toString() != budgetLabel) views.budgetLabel.text = budgetLabel
-        val overMs = usedMs - group.budgetMs
+        val overMs = group?.let { budgetUsedReadMs + sinceRead - it.budgetMs } ?: -1L
         setOverBudget(views, context, group.takeIf { overMs >= 0L })
         if (overMs >= 0L) {
             val over = "+" + UsageTimerMath.format(overMs)
-            // the pill has no line above to say what it counts
+            // the pill has no label above to say what it counts
             views.over.text = if (views.pill) context.getString(R.string.usageTimer_over_short, over) else over
         }
     }
@@ -309,8 +288,9 @@ object UsageTimerOverlay {
     }
 
     /**
-     * The views of the box, and its two looks. As a [pill], one line without labels: the session
-     * (or how far over, once a budget is used up) beside today in the app.
+     * The views of the box, and its two looks. Two numbers either way: the session (or how far
+     * over, once a budget is used up) and today in the app. The full box puts them under each
+     * other with a label each, the [pill] side by side on one line without labels.
      */
     private class TimerViews(context: Context, val pill: Boolean) {
         private val density = context.resources.displayMetrics.density
@@ -337,13 +317,12 @@ object UsageTimerOverlay {
 
         private val sessionLabel = label(context, context.getString(R.string.usageTimer_session))
         val session = value(context, if (pill) 12f else 18f)
+        // in the session's place once a budget is used up
+        val overLabel = label(context)
+        val over = value(context, if (pill) 12f else 18f)
         private val appTodayLabel =
             label(context, context.getString(R.string.usageTimer_appToday), topPaddingDp = 4)
         val appToday = value(context, if (pill) 12f else 13f)
-        val budgetLabel = label(context, topPaddingDp = 4)
-        val budget = value(context, 13f)
-        val overLabel = label(context, topPaddingDp = 6)
-        val over = value(context, if (pill) 12f else 16f)
 
         /** The group [overLabel] names, so it is only written when that changes. */
         var overLabelGroupId: String? = null
@@ -369,7 +348,7 @@ object UsageTimerOverlay {
             if (pill) {
                 listOf(session, this@TimerViews.over, separator, appToday).forEach(::addView)
             } else {
-                listOf(sessionLabel, session, appTodayLabel, appToday, budgetLabel, budget, overLabel, over)
+                listOf(sessionLabel, session, overLabel, over, appTodayLabel, appToday)
                     .forEach(::addView)
             }
         }
@@ -386,17 +365,9 @@ object UsageTimerOverlay {
             appToday.visibility = visibility
         }
 
-        fun setBudgetVisible(visible: Boolean) {
-            val visibility = if (visible && !pill) View.VISIBLE else View.GONE
-            if (budget.visibility == visibility) return
-            budgetLabel.visibility = visibility
-            budget.visibility = visibility
-        }
-
         /**
          * Normal: white on a dark box. Over budget: black on a white box with a black edge, a size
-         * up, and the line that counts how far over. The pill keeps its size and swaps the session
-         * for that line.
+         * up (the pill keeps its size), and how far over in the session's place.
          */
         fun applyStyle(over: Boolean) {
             val scale = if (over && !pill) 1.25f else 1f
@@ -413,11 +384,14 @@ object UsageTimerOverlay {
             separator.setTextColor(if (over) Color.argb(190, 0, 0, 0) else Color.argb(170, 255, 255, 255))
             separator.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             val overVisibility = if (over) View.VISIBLE else View.GONE
-            overLabel.visibility = if (pill) View.GONE else overVisibility
+            val sessionVisibility = if (over) View.GONE else View.VISIBLE
             this.over.visibility = overVisibility
+            session.visibility = sessionVisibility
             if (pill) {
                 labels.forEach { it.visibility = View.GONE }
-                session.visibility = if (over) View.GONE else View.VISIBLE
+            } else {
+                overLabel.visibility = overVisibility
+                sessionLabel.visibility = sessionVisibility
             }
         }
     }
@@ -475,12 +449,16 @@ object UsageTimerOverlay {
         ).apply {
             // from the screen's top left, so the position means the same in every language
             gravity = Gravity.TOP or Gravity.LEFT
-            x = positionX
-            y = positionY
+            // the top middle, once the box knows how wide it is (see below); hidden until then
+            val visible = visibleArea(service, manager)
+            x = visible.left
+            y = visible.top
         }
+        timerViews.root.alpha = 0f
 
-        // dragged with a finger; where it is let go is where it shows from then on. It stops at
-        // the edges of what can be seen, see visibleArea
+        // every session starts at the top middle. Dragged with a finger, it goes where it is let
+        // go, for this session only, and stops at the edges of what can be seen, see visibleArea
+        var dragged = false
         var startX = 0
         var startY = 0
         var touchStartX = 0f
@@ -497,6 +475,7 @@ object UsageTimerOverlay {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    dragged = true
                     params.x = UsageTimerMath.keepInside(
                         startX + (event.rawX - touchStartX).toInt(), view.width, area.left, area.right
                     )
@@ -505,18 +484,12 @@ object UsageTimerOverlay {
                     )
                     runCatching { manager.updateViewLayout(view, params) }
                 }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    positionX = params.x
-                    positionY = params.y
-                }
             }
             true
         }
 
         // once its size is known, and whenever it changes (the box grows once a budget is used
-        // up), it is moved back inside what can be seen if it reaches past it. Where the user put
-        // it stays as it was, for the next time it is small again
+        // up): at the top middle until the user drags it, and inside what can be seen after that
         timerViews.root.addOnLayoutChangeListener { view, left, top, right, bottom,
                                                     oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
@@ -526,8 +499,17 @@ object UsageTimerOverlay {
             view.post {
                 if (views?.root !== view) return@post
                 val visible = visibleArea(service, manager)
-                val x = UsageTimerMath.keepInside(params.x, view.width, visible.left, visible.right)
-                val y = UsageTimerMath.keepInside(params.y, view.height, visible.top, visible.bottom)
+                view.alpha = 1f
+                val x = if (dragged) {
+                    UsageTimerMath.keepInside(params.x, view.width, visible.left, visible.right)
+                } else {
+                    UsageTimerMath.centered(view.width, visible.left, visible.right)
+                }
+                val y = if (dragged) {
+                    UsageTimerMath.keepInside(params.y, view.height, visible.top, visible.bottom)
+                } else {
+                    visible.top
+                }
                 if (x == params.x && y == params.y) return@post
                 params.x = x
                 params.y = y
@@ -571,6 +553,10 @@ internal object UsageTimerMath {
      */
     fun keepInside(position: Int, size: Int, start: Int, end: Int): Int =
         if (size >= end - start) start else position.coerceIn(start, end - size)
+
+    /** Where something [size] long starts to sit in the middle between [start] and [end]. */
+    fun centered(size: Int, start: Int, end: Int): Int =
+        keepInside(start + (end - start - size) / 2, size, start, end)
 
     fun mostUrgentBudget(budgetsMs: List<Long>, usedMs: List<Long>): Int? =
         budgetsMs.indices.minByOrNull { budgetsMs[it] - usedMs[it] }

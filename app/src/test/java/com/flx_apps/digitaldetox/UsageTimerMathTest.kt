@@ -56,4 +56,12 @@ class UsageTimerMathTest {
     fun `a box wider than the area starts at its edge`() {
         assertEquals(20, UsageTimerMath.keepInside(400, 2000, 20, 1060))
     }
+
+    @Test
+    fun `every session starts in the middle`() {
+        // a box 100 wide in an area from 20 to 1060 starts at 490, so it ends at 590
+        assertEquals(490, UsageTimerMath.centered(100, 20, 1060))
+        // one wider than the area starts at its edge
+        assertEquals(20, UsageTimerMath.centered(2000, 20, 1060))
+    }
 }

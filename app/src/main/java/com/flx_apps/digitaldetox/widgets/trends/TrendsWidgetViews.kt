@@ -65,7 +65,10 @@ internal class TrendsWidgetViews(
     /** The days from before anything was known are left out, rather than shown as empty. */
     private val firstDay = summary.dayMs.size - summary.shownDays
     private val shownDayMs = summary.dayMs.drop(firstDay)
-    private val days = bars(shownDayMs, AppPart::dayMs, emphasizeLast = true, offset = firstDay)
+    private val days = bars(
+        shownDayMs, AppPart::dayMs, emphasizeLast = true, offset = firstDay,
+        goalMs = summary.dailyGoalMs, axisMs = summary.dayAxisMs
+    )
     private val combined = combinedBars(split = true)
 
     /** Without a legend colors say nothing. */
@@ -116,7 +119,7 @@ internal class TrendsWidgetViews(
             if (before == 2 * TrendsSummary.WEEK) context.getString(R.string.widget_trends_row_days)
             else context.resources.getQuantityString(R.plurals.widget_trends_row_days_count, before, before)
         )
-        setAxis(R.id.widget_trends_axis_days, summary.dayMs)
+        setAxis(R.id.widget_trends_axis_days, summary.dayMs, max = summary.dayAxisMs)
         setAxis(R.id.widget_trends_axis_hours, summary.todayHourMs, atEnd = true)
         setChart(R.id.widget_trends_combined, if (labeled) combined else combinedPlain)
         setContentDescription(
@@ -168,7 +171,7 @@ internal class TrendsWidgetViews(
                     (tier == TrendsWidgetTier.Day && hours == null)
             show(R.id.widget_trends_days_group, showDays)
             if (showDays) {
-                setAxis(R.id.widget_trends_axis_days, summary.dayMs)
+                setAxis(R.id.widget_trends_axis_days, summary.dayMs, max = summary.dayAxisMs)
                 val before = summary.shownDays - 1
                 setTextViewText(
                     R.id.widget_trends_days_start,
@@ -218,7 +221,8 @@ internal class TrendsWidgetViews(
             R.id.widget_trends_layer_1, R.id.widget_trends_layer_2, R.id.widget_trends_layer_3
         ).map { Layer(it) }
         private val other = Layer(R.id.widget_trends_layer_other)
-        val layers = listOf(base, plain) + apps + other
+        private val goal = Layer(R.id.widget_trends_layer_goal)
+        val layers = listOf(base, plain) + apps + other + goal
 
         init {
             // a line for each number of the axis beside it, see setAxis
@@ -258,6 +262,16 @@ internal class TrendsWidgetViews(
             }
         }
 
+        /** The daily goal: a dashed line from [left] to [right], [value] high on an axis up to [max]. */
+        fun goalLine(left: Float, right: Float, value: Long, max: Float) {
+            val y = (HEIGHT_PX - HEIGHT_PX * value / max).coerceIn(0f, HEIGHT_PX - GOAL_PX)
+            var x = left
+            while (x < right) {
+                goal.rect(x, y, minOf(x + DASH_PX, right), y + GOAL_PX, alpha = 230)
+                x += DASH_PX + DASH_GAP_PX
+            }
+        }
+
         inner class Layer(val viewId: Int) {
             /** Only the alpha, as the layout's tint says the color. */
             private val lazyBitmap = lazy {
@@ -284,10 +298,10 @@ internal class TrendsWidgetViews(
     /** A bar per value, except for the unknown ones. */
     private fun bars(
         values: List<Long?>, partsOf: (AppPart) -> List<Long>?, emphasizeLast: Boolean,
-        offset: Int = 0
+        offset: Int = 0, goalMs: Long? = null, axisMs: Long = TrendsSummary.axisMax(values),
     ): Chart {
         val chart = Chart(WIDTH_PX, hasApps)
-        val max = TrendsSummary.axisMax(values).toFloat()
+        val max = axisMs.toFloat()
         val slot = WIDTH_PX / values.size.toFloat()
         values.forEachIndexed { index, value ->
             if (value == null) return@forEachIndexed
@@ -297,6 +311,7 @@ internal class TrendsWidgetViews(
                 plainAlpha = if (emphasizeLast && index != values.lastIndex) 130 else 255
             )
         }
+        goalMs?.let { chart.goalLine(0f, WIDTH_PX.toFloat(), it, max) }
         return chart
     }
 
@@ -309,7 +324,7 @@ internal class TrendsWidgetViews(
      */
     private fun combinedBars(split: Boolean): Chart {
         val chart = Chart(ROW_WIDTH_PX, split && hasApps)
-        val max = TrendsSummary.axisMax(summary.dayMs).toFloat()
+        val max = summary.dayAxisMs.toFloat()
         val todayLeft = ROW_WIDTH_PX * (1 - TODAY_SHARE)
         val before = shownDayMs.dropLast(1)
         val slot = todayLeft / before.size
@@ -327,6 +342,8 @@ internal class TrendsWidgetViews(
             val height = (HEIGHT_PX * it / max).coerceAtLeast(SLIVER_PX)
             chart.base.rect(left, HEIGHT_PX - height, right, HEIGHT_PX.toFloat(), 56, RADIUS_PX)
         }
+        // over the days and today's bar behind the hours, which share the days' scale
+        summary.dailyGoalMs?.let { chart.goalLine(0f, right, it, max) }
         val hours = summary.todayHourMs ?: return chart
         val maxHour = TrendsSummary.axisMax(hours).toFloat()
         val inset = (right - left) * 0.03f
@@ -397,11 +414,13 @@ internal class TrendsWidgetViews(
     }
 
     /** Puts the numbers for [values] beside their chart, or none without any. */
-    private fun RemoteViews.setAxis(viewId: Int, values: List<Long?>?, atEnd: Boolean = false) {
+    private fun RemoteViews.setAxis(
+        viewId: Int, values: List<Long?>?, atEnd: Boolean = false, max: Long? = null
+    ) {
         show(viewId, values != null)
         removeAllViews(viewId)
         if (values == null) return
-        val max = TrendsSummary.axisMax(values)
+        val max = max ?: TrendsSummary.axisMax(values)
         addView(viewId, RemoteViews(context.packageName, R.layout.widget_trends_axis).apply {
             listOf(
                 R.id.widget_trends_axis_top to axisText(max),
@@ -438,5 +457,10 @@ internal class TrendsWidgetViews(
         const val GAP_PX = 2f
         const val RADIUS_PX = 4f
         const val OTHER_ALPHA = 130
+
+        /** The goal line's thickness, dashes and the gaps between them. */
+        const val GOAL_PX = 3f
+        const val DASH_PX = 12f
+        const val DASH_GAP_PX = 8f
     }
 }

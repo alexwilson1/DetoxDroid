@@ -5,6 +5,8 @@ import com.flx_apps.digitaldetox.bypass.BypassLog
 import com.flx_apps.digitaldetox.bypass.BypassSummary
 import com.flx_apps.digitaldetox.data.repository.UsageSource
 import com.flx_apps.digitaldetox.features.UsageStatsTracker
+import com.flx_apps.digitaldetox.rules.BudgetPeriod
+import com.flx_apps.digitaldetox.rules.RuleGroups
 import com.flx_apps.digitaldetox.system_integration.UsageStatsProvider
 import com.flx_apps.digitaldetox.system_integration.UsageStatsSnapshotEntryPoint
 import com.flx_apps.digitaldetox.ui.screens.usage_stats.UsageExclusions
@@ -40,7 +42,15 @@ data class TrendsSummary(
     val restrictedOnly: Boolean = false,
     /** The restricted apps, most used first, where the groups name them. */
     val restrictedApps: List<String> = emptyList(),
+    /**
+     * The daily goal the day bars are measured against: the budgets per day of the switched-on
+     * groups, added up. Null without any; a budget per hour says nothing about a day.
+     */
+    val dailyGoalMs: Long? = null,
 ) {
+    /** What the day bars' axis goes up to: the days, and the goal so its line is on the chart. */
+    val dayAxisMs: Long get() = axisMax(dayMs + dailyGoalMs)
+
     /** How many days there are to show, with today: from the first known one, a week at least. */
     val shownDays: Int
         get() = dayMs.dropWhile { it == null }.size
@@ -172,8 +182,19 @@ data class TrendsSummary(
                 restrictedApps = exclusions.restricted?.named.orEmpty()
                     .filter { context.isInstalled(it) && !exclusions.leavesOut(it) }
                     .sortedWith(compareByDescending<String> { timeByApp[it] ?: 0L }.thenBy { it }),
+                dailyGoalMs = dailyGoalOf(
+                    RuleGroups.enabled().filter { it.hasBudget }.map { it.budgetPeriod to it.budgetMs }
+                ),
             )
         }
+
+        /**
+         * The daily goal for [budgets] (period and length of each group's budget): the ones per
+         * day added up, or null without any.
+         */
+        fun dailyGoalOf(budgets: List<Pair<BudgetPeriod, Long>>): Long? =
+            budgets.filter { (period, ms) -> period == BudgetPeriod.DAY && ms > 0L }
+                .takeIf { it.isNotEmpty() }?.sumOf { it.second }
 
         /** Today's time per app as DetoxDroid saw it itself. */
         private fun selfMeasured(exclusions: UsageExclusions): Map<String, Long> =

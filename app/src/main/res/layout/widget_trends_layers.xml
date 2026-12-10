@@ -34,4 +34,10 @@
         android:id="@+id/widget_trends_layer_other"
         style="@style/WidgetToday.Layer"
         android:tint="?attr/widgetOnSurfaceVariant" />
+
+    <!-- the daily goal, over the bars so none of them hides it -->
+    <ImageView
+        android:id="@+id/widget_trends_layer_goal"
+        style="@style/WidgetToday.Layer"
+        android:tint="?attr/widgetOnSurface" />
 </FrameLayout>

@@ -1,0 +1,7 @@
+### Release v1.9.0
+
+✨ New Features
+- every session starts at the top middle
+
+🐛 Bug Fixes
+- two numbers on the full box, not four

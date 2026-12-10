@@ -51,8 +51,8 @@ import java.util.concurrent.Executors
  * the user is. Not red: the box is mostly seen on a screen that is gray. A group that locks its
  * apps at that point takes the box away with the app.
  *
- * As a [pill], it is one small line instead: this session alone, or once a budget is used up, how
- * far over.
+ * As a [pill], it is one small line instead: this session and today in the app side by side, the
+ * session giving way to how far over once a budget is used up.
  *
  * It is an accessibility overlay of the service, so it needs nothing granted beyond what keeps
  * DetoxDroid running.
@@ -302,8 +302,8 @@ object UsageTimerOverlay {
     }
 
     /**
-     * The views of the box, and its two looks. As a [pill] only one value shows: the session, or
-     * how far over once a budget is used up.
+     * The views of the box, and its two looks. As a [pill], one line without labels: the session
+     * (or how far over, once a budget is used up) beside today in the app.
      */
     private class TimerViews(context: Context, val pill: Boolean) {
         private val density = context.resources.displayMetrics.density
@@ -332,7 +332,7 @@ object UsageTimerOverlay {
         val session = value(context, if (pill) 12f else 18f)
         private val appTodayLabel =
             label(context, context.getString(R.string.usageTimer_appToday), topPaddingDp = 4)
-        val appToday = value(context, 13f)
+        val appToday = value(context, if (pill) 12f else 13f)
         val budgetLabel = label(context, topPaddingDp = 4)
         val budget = value(context, 13f)
         val overLabel = label(context, topPaddingDp = 6)
@@ -345,15 +345,26 @@ object UsageTimerOverlay {
         private val background =
             GradientDrawable().apply { cornerRadius = dp(if (pill) 100 else 10).toFloat() }
 
+        /** Between the two numbers of the pill. */
+        private val separator = TextView(context).apply {
+            text = " · "
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+
         val root = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = if (pill) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
             if (pill) setPadding(dp(10), dp(3), dp(10), dp(3))
             else setPadding(dp(10), dp(6), dp(10), dp(6))
             background = this@TimerViews.background
             // the text changes on every frame; a screen reader would never stop talking
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            listOf(sessionLabel, session, appTodayLabel, appToday, budgetLabel, budget, overLabel, over)
-                .forEach(::addView)
+            if (pill) {
+                listOf(session, this@TimerViews.over, separator, appToday).forEach(::addView)
+            } else {
+                listOf(sessionLabel, session, appTodayLabel, appToday, budgetLabel, budget, overLabel, over)
+                    .forEach(::addView)
+            }
         }
 
         init {
@@ -361,9 +372,10 @@ object UsageTimerOverlay {
         }
 
         fun setAppTodayVisible(visible: Boolean) {
-            val visibility = if (visible && !pill) View.VISIBLE else View.GONE
+            val visibility = if (visible) View.VISIBLE else View.GONE
             if (appToday.visibility == visibility) return
             appTodayLabel.visibility = visibility
+            separator.visibility = visibility
             appToday.visibility = visibility
         }
 
@@ -391,6 +403,8 @@ object UsageTimerOverlay {
                 view.setTextColor(if (over) Color.BLACK else Color.WHITE)
                 view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * scale)
             }
+            separator.setTextColor(if (over) Color.argb(190, 0, 0, 0) else Color.argb(170, 255, 255, 255))
+            separator.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             val overVisibility = if (over) View.VISIBLE else View.GONE
             overLabel.visibility = if (pill) View.GONE else overVisibility
             this.over.visibility = overVisibility

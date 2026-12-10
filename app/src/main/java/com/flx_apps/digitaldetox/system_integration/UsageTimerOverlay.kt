@@ -6,8 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,6 +19,7 @@ import android.view.Choreographer
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -61,6 +65,9 @@ import java.util.concurrent.Executors
 object UsageTimerOverlay {
     /** How often the totals are read; in between, the time since the last read is added. */
     private const val READ_INTERVAL_MS = 250L
+
+    /** How far the box stays from the status bar, the navigation bar and the screen's sides. */
+    private const val EDGE_MARGIN_DP = 8
 
     /** The position of the box on screen, the same for every app and kept across restarts. */
     private var positionX: Int by DataStoreProperty(intPreferencesKey("usageTimer_x"), 32)
@@ -415,6 +422,44 @@ object UsageTimerOverlay {
         }
     }
 
+    /**
+     * Where on the screen the box may be: inside the status bar, the navigation bar and any
+     * cutout, and [EDGE_MARGIN_DP] further in. In the coordinates of a window laid out in the
+     * whole screen.
+     */
+    private fun visibleArea(context: Context, manager: WindowManager): Rect {
+        val area = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val metrics = manager.currentWindowMetrics
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            Rect(metrics.bounds).apply {
+                left += insets.left
+                top += insets.top
+                right -= insets.right
+                bottom -= insets.bottom
+            }
+        } else {
+            // the bars' heights are all there is to go by here
+            val size = Point()
+            @Suppress("DEPRECATION") manager.defaultDisplay.getRealSize(size)
+            Rect(
+                0, systemDimen(context, "status_bar_height"),
+                size.x, size.y - systemDimen(context, "navigation_bar_height")
+            )
+        }
+        val margin = (EDGE_MARGIN_DP * context.resources.displayMetrics.density).toInt()
+        area.inset(margin, margin)
+        return area
+    }
+
+    /** A size the system defines for its own bars, or 0 where it does not. */
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun systemDimen(context: Context, name: String): Int {
+        val id = context.resources.getIdentifier(name, "dimen", "android")
+        return if (id > 0) context.resources.getDimensionPixelSize(id) else 0
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun addView(service: AccessibilityService): Boolean {
         val manager = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
@@ -428,16 +473,19 @@ object UsageTimerOverlay {
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
+            // from the screen's top left, so the position means the same in every language
+            gravity = Gravity.TOP or Gravity.LEFT
             x = positionX
             y = positionY
         }
 
-        // dragged with a finger; where it is let go is where it shows from then on
+        // dragged with a finger; where it is let go is where it shows from then on. It stops at
+        // the edges of what can be seen, see visibleArea
         var startX = 0
         var startY = 0
         var touchStartX = 0f
         var touchStartY = 0f
+        var area = Rect()
         timerViews.root.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -445,11 +493,16 @@ object UsageTimerOverlay {
                     startY = params.y
                     touchStartX = event.rawX
                     touchStartY = event.rawY
+                    area = visibleArea(service, manager)
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = startX + (event.rawX - touchStartX).toInt()
-                    params.y = startY + (event.rawY - touchStartY).toInt()
+                    params.x = UsageTimerMath.keepInside(
+                        startX + (event.rawX - touchStartX).toInt(), view.width, area.left, area.right
+                    )
+                    params.y = UsageTimerMath.keepInside(
+                        startY + (event.rawY - touchStartY).toInt(), view.height, area.top, area.bottom
+                    )
                     runCatching { manager.updateViewLayout(view, params) }
                 }
 
@@ -459,6 +512,27 @@ object UsageTimerOverlay {
                 }
             }
             true
+        }
+
+        // once its size is known, and whenever it changes (the box grows once a budget is used
+        // up), it is moved back inside what can be seen if it reaches past it. Where the user put
+        // it stays as it was, for the next time it is small again
+        timerViews.root.addOnLayoutChangeListener { view, left, top, right, bottom,
+                                                    oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left == oldRight - oldLeft && bottom - top == oldBottom - oldTop) {
+                return@addOnLayoutChangeListener
+            }
+            // not from inside the layout pass
+            view.post {
+                if (views?.root !== view) return@post
+                val visible = visibleArea(service, manager)
+                val x = UsageTimerMath.keepInside(params.x, view.width, visible.left, visible.right)
+                val y = UsageTimerMath.keepInside(params.y, view.height, visible.top, visible.bottom)
+                if (x == params.x && y == params.y) return@post
+                params.x = x
+                params.y = y
+                runCatching { manager.updateViewLayout(view, params) }
+            }
         }
 
         return runCatching { manager.addView(timerViews.root, params) }
@@ -491,6 +565,13 @@ internal object UsageTimerMath {
      * Which of several budgets the box shows: the one with the least left, which once budgets
      * are used up is the one furthest past. Null without any.
      */
+    /**
+     * Where something [size] long starts so that it is between [start] and [end], as close to
+     * [position] as it can be. Something longer than the space starts at [start].
+     */
+    fun keepInside(position: Int, size: Int, start: Int, end: Int): Int =
+        if (size >= end - start) start else position.coerceIn(start, end - size)
+
     fun mostUrgentBudget(budgetsMs: List<Long>, usedMs: List<Long>): Int? =
         budgetsMs.indices.minByOrNull { budgetsMs[it] - usedMs[it] }
 }

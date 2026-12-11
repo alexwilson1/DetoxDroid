@@ -2,6 +2,7 @@ package com.flx_apps.digitaldetox.system_integration
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.app.Notification
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Browser
 import android.view.KeyEvent
@@ -60,6 +62,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import timber.log.Timber
+import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.milliseconds
 
 @EntryPoint
@@ -92,6 +95,9 @@ enum class DetoxDroidState {
  */
 open class DetoxDroidAccessibilityService : AccessibilityService() {
     companion object {
+        /** How many times a window change looks for an active window that is not listed yet. */
+        private const val ACTIVE_WINDOW_LOOKS = 3
+
         /** Whether the service is handing the app in front to the features again right now. */
         val isRedispatching: Boolean get() = instance?.redispatching == true
 
@@ -161,57 +167,180 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      * until it turns out to cover the screen or is left. Main thread only.
      *
      * Usually the app's own full-screen window follows and is taken as an upgrade, see
-     * [ForegroundAppMonitor]. Some apps never send one: Instagram, opened from the home screen,
-     * at times reports only a window that is "not full screen" and then nothing more, so it
-     * stayed in color until the user moved to another of its screens. So while an app is pending
-     * here, every change to the windows on screen (one added, removed, moved, resized, made
-     * active; [AccessibilityEvent.TYPE_WINDOWS_CHANGED]) is a chance to see that it covers the
-     * screen after all. No timing is assumed: the window is judged the moment the system says it
-     * changed, and as long as it takes.
+     * [ForegroundAppMonitor]. Some apps never send one: Instagram, started cold, at times reports
+     * only a window that is "not full screen" and then nothing more, so it stayed in color until
+     * the user moved to another of its screens. So while an app is pending here, every look at the
+     * windows (see [readActiveWindow]) is a chance to see that it covers the screen after all.
      */
     private var notFullScreenApp: String? = null
 
     /**
      * Starts or ends the watch of [notFullScreenApp] for an app that was just handed to the
      * features. Its window may already cover the screen, in which case no change may follow, so
-     * it is judged once right away as well.
+     * it is looked at once right away as well.
      */
     private fun watchFullScreen(app: String, isFullScreen: Boolean) {
         notFullScreenApp = if (isFullScreen) null else app
-        if (!isFullScreen) onWindowsChanged()
+        if (!isFullScreen) readActiveWindow()
     }
 
-    /** The windows on screen changed: the app in [notFullScreenApp] may cover the screen now. */
-    private fun onWindowsChanged() {
-        val app = notFullScreenApp ?: return
-        if (isWatchOver(app)) notFullScreenApp = null
+    /** The windows on screen changed (one added, removed, moved, resized, made active). */
+    private fun onWindowsChanged() = readActiveWindow()
+
+    /**
+     * Reads the windows off the main thread. The package of a window is asked of the app that
+     * owns it, and an app that is still starting may take seconds to answer (the system waits up
+     * to five); on the main thread that would hold up every other event and the features with it.
+     */
+    private val windowReader by lazy {
+        Executors.newSingleThreadExecutor { Thread(it, "WindowReader").apply { isDaemon = true } }
+    }
+
+    /** Whether a read is under way, and whether another was asked for meanwhile. Main thread only. */
+    private var windowReadInFlight = false
+    private var windowReadAgain = false
+
+    /**
+     * Looks at the active window, see [onActiveWindow]. Reads asked for while one is under way are
+     * folded into one more afterwards, so a burst of window changes costs two reads.
+     */
+    private fun readActiveWindow() {
+        if (windowReadInFlight) {
+            windowReadAgain = true
+            return
+        }
+        windowReadInFlight = true
+        windowReader.execute {
+            val active = runCatching { activeAppWindow() }.getOrNull()
+            mainHandler.post {
+                windowReadInFlight = false
+                onActiveWindow(active, verifying = false)
+                if (windowReadAgain) {
+                    windowReadAgain = false
+                    readActiveWindow()
+                }
+            }
+        }
+    }
+
+    /** How often [verifyActiveWindow] looks again for a window that is not listed yet. */
+    private var activeWindowLooksLeft = 0
+
+    /** Whether [verifyActiveWindow] is waiting to run. Main thread only. */
+    private var activeWindowCheckScheduled = false
+
+    private fun scheduleActiveWindowCheck() {
+        mainHandler.removeCallbacks(verifyActiveWindow)
+        activeWindowCheckScheduled = true
+        mainHandler.postDelayed(verifyActiveWindow, ForegroundAppMonitor.DEFAULT_SETTLE_WINDOW_MS)
+    }
+
+    private fun cancelActiveWindowCheck() {
+        mainHandler.removeCallbacks(verifyActiveWindow)
+        activeWindowCheckScheduled = false
     }
 
     /**
-     * Whether there is nothing more to watch for [app]: it covers the screen and has been handed
-     * to the features again as full screen, or it is no longer in front, or the gray step took it
-     * anyway. False while it may still turn out to cover the screen.
+     * Looks at the active window once more, a settle window after it disagreed with the window
+     * events, and acts on it if it still does, see [onActiveWindow].
      */
-    private fun isWatchOver(app: String): Boolean {
-        if (foregroundAppMonitor.currentPackage != app) return true
-        if (!GrayscaleAppsFeature.skippedForNotFullScreen) return true
-        val screen = screenSize()
-        val bounds = Rect()
-        val covering = runCatching { windows }.getOrNull().orEmpty().firstOrNull { window ->
-            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) return@firstOrNull false
-            window.getBoundsInScreen(bounds)
-            // the size first: it costs nothing, the package is a call into the app
-            ForegroundAppMonitor.coversScreen(bounds.width(), bounds.height(), screen.x, screen.y) &&
-                    runCatching { window.root?.packageName?.toString() }.getOrNull() == app
-        } ?: return false
-        covering.getBoundsInScreen(bounds)
-        if (!foregroundAppMonitor.confirmFullScreen(app)) return true
-        Timber.d(
-            "foreground: $app covers the screen (%dx%d of %dx%d), although its window event said not",
-            bounds.width(), bounds.height(), screen.x, screen.y
+    private val verifyActiveWindow = Runnable {
+        activeWindowCheckScheduled = false
+        // behind the lock screen, or with the screen off, nothing is in front to correct
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (keyguard.isKeyguardLocked || !power.isInteractive) return@Runnable
+        windowReader.execute {
+            val active = runCatching { activeAppWindow() }.getOrNull()
+            mainHandler.post { onActiveWindow(active, verifying = true) }
+        }
+    }
+
+    /**
+     * What the active application window, as the system has it, says about the app in front.
+     *
+     * The window events are what the foreground is decided on, and now and then one is lost: the
+     * service gets at most one event of a type per notificationTimeout, the latest, so when two
+     * windows report within that time the first is dropped. On a Pixel, WhatsApp reports a window
+     * that is "not full screen" from the background about a second after it is left; when
+     * Instagram is opened from the home screen in that same moment, Instagram's event was the one
+     * dropped, the service took WhatsApp for the app in front, and Instagram stayed in color until
+     * one of its windows reported again (a dialog over it closing, another of its screens).
+     *
+     * So the active window is looked at whenever there is reason to: the windows on screen
+     * changed, or an app other than the named one scrolls (see [onAccessibilityEvent]; nobody
+     * scrolls an app that is not in front). When it names another app, it is looked at again once
+     * the windows have been still for a settle window (an app switch changes them many times on
+     * the way), and if it still does ([verifying]), the active window wins. A window that has just
+     * come up may not be listed yet when the change is reported, so with none active it is looked
+     * for a few times more. The launcher is left to its events: the overview screen lives in it on
+     * a Pixel and must not count as going home, and its events already have their own handling,
+     * see [ForegroundAppMonitor.settle].
+     */
+    private fun onActiveWindow(active: ActiveWindow?, verifying: Boolean) {
+        val named = foregroundAppMonitor.currentPackage
+        if (active == null) {
+            if (!verifying) activeWindowLooksLeft = ACTIVE_WINDOW_LOOKS
+            if (--activeWindowLooksLeft > 0 || !verifying) scheduleActiveWindowCheck()
+            return
+        }
+        if (active.packageName == named) {
+            cancelActiveWindowCheck()
+            confirmFullScreen(active)
+            return
+        }
+        if (foregroundAppMonitor.alwaysSettles(active.packageName)) return
+        if (!verifying) {
+            activeWindowLooksLeft = ACTIVE_WINDOW_LOOKS
+            scheduleActiveWindowCheck()
+            return
+        }
+        val decision = foregroundAppMonitor.publishNow(
+            active.packageName, active.coversScreen, SystemClock.uptimeMillis()
         )
+        if (decision !is ForegroundDecision.Changed) return
+        Timber.d(
+            "foreground: the active window is %s, the window events had %s",
+            active.packageName, named.ifEmpty { "nothing" }
+        )
+        mainHandler.removeCallbacks(settleForegroundApp)
+        dispatchForegroundApp(decision)
+    }
+
+    /**
+     * Ends the watch of [notFullScreenApp] when [active], the app in front, turns out to cover the
+     * screen: it counts as full screen from now on and is handed to the features again.
+     */
+    private fun confirmFullScreen(active: ActiveWindow) {
+        val app = notFullScreenApp ?: return
+        if (app != active.packageName || !GrayscaleAppsFeature.skippedForNotFullScreen) {
+            notFullScreenApp = null
+            return
+        }
+        if (!active.coversScreen) return
+        notFullScreenApp = null
+        if (!foregroundAppMonitor.confirmFullScreen(app)) return
+        Timber.d("foreground: $app covers the screen, although its window event said not")
         redispatchForegroundApp()
-        return true
+    }
+
+    /** The application window the user is in, as the system has it right now. Off main only. */
+    private class ActiveWindow(val packageName: String, val coversScreen: Boolean)
+
+    private fun activeAppWindow(): ActiveWindow? {
+        val window = runCatching { windows }.getOrNull().orEmpty().firstOrNull {
+            it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION
+        } ?: return null
+        val packageName = runCatching {
+            window.root?.let { root -> root.packageName?.toString().also { root.recycle() } }
+        }.getOrNull() ?: return null
+        val bounds = Rect()
+        window.getBoundsInScreen(bounds)
+        val screen = screenSize()
+        return ActiveWindow(
+            packageName,
+            ForegroundAppMonitor.coversScreen(bounds.width(), bounds.height(), screen.x, screen.y)
+        )
     }
 
     /** The size of the whole screen, the bars included. */
@@ -334,6 +463,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     fun forgetForegroundPackage() {
         mainHandler.removeCallbacks(settleForegroundApp)
+        cancelActiveWindowCheck()
         foregroundAppMonitor.forget()
         notFullScreenApp = null
         websiteMonitor.reset()
@@ -493,7 +623,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     override fun onAccessibilityEvent(accessibilityEvent: AccessibilityEvent) {
         if (accessibilityEvent.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            // only acted on while an app is in front as "not full screen", see notFullScreenApp
+            // see onActiveWindow and notFullScreenApp
             onWindowsChanged()
             return
         }
@@ -503,6 +633,12 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
             return
         }
         if (accessibilityEvent.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            // an app that scrolls is in front; if it is not the one the window events named, one
+            // of them was lost (see onActiveWindow). Reads are folded, so a burst costs two looks
+            val scrolling = accessibilityEvent.packageName?.toString()
+            if (scrolling != null && scrolling != foregroundAppMonitor.currentPackage &&
+                !activeWindowCheckScheduled
+            ) readActiveWindow()
             // every read of the source hands out a fresh copy of the node, and scrolling sends up
             // to ten events a second, so it is read once here and recycled (which still frees
             // native memory below API 33). Without a source the event says too little to count.
@@ -641,6 +777,8 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      * shows where that is in its list, see [foregroundFor].
      */
     private fun dispatchAppOpened(packageName: String, accessibilityEvent: AccessibilityEvent) {
+        // an app switch the events did announce settles what a pending check of the windows was for
+        cancelActiveWindowCheck()
         // usage statistics are pure measurement and keep counting during a pause —
         // a pause only suspends the interventions below. They count apps, never websites.
         UsageStatsTracker.onForegroundApp(packageName)
@@ -829,6 +967,7 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         BypassLog.onServiceStopped(byUser = !AccessibilityServiceController.isEnabledInSettings(this))
 
         mainHandler.removeCallbacks(settleForegroundApp)
+        cancelActiveWindowCheck()
         // pausing stops the budgets as well: nothing is in front of a service that is gone
         PauseButtonFeature.pauseFeatures(this, stop = true)
         kotlin.runCatching { unregisterReceiver(screenTurnedOffReceiver) }

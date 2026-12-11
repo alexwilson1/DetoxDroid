@@ -136,6 +136,9 @@ class ForegroundAppMonitor(
         alwaysSettlingPackages += packageNames
     }
 
+    /** Whether [packageName] is one whose windows are never taken at their word, see [settle]. */
+    fun alwaysSettles(packageName: String): Boolean = packageName in alwaysSettlingPackages
+
     /**
      * The app in front turned out to cover the screen, although the window event it came with
      * said it did not (Instagram does this, and may not send another; the service sees it from the

@@ -273,4 +273,29 @@ class ForegroundAppMonitorTest {
         // a screen of unknown size says nothing
         assertEquals(false, ForegroundAppMonitor.coversScreen(1008, 2244, 0, 0))
     }
+
+    @Test
+    fun onlyTheLaunchersAreLeftToTheirOwnHandling() {
+        val monitor = monitor()
+        monitor.settleForPackages(listOf("com.google.android.apps.nexuslauncher"))
+        assertTrue(monitor.alwaysSettles("com.google.android.apps.nexuslauncher"))
+        assertEquals(false, monitor.alwaysSettles("com.instagram.android"))
+    }
+
+    @Test
+    fun anAppReadFromTheWindowsReplacesOneWhoseEventWasStray() {
+        val monitor = monitor()
+        // WhatsApp, left a second ago, reports from the background, and Instagram's own event,
+        // within the same notification timeout, was dropped
+        monitor.onWindow(window("com.whatsapp", isFullScreen = false), nowMs = 1_000)
+        assertEquals(
+            ForegroundDecision.Changed("com.instagram.android", true),
+            monitor.publishNow("com.instagram.android", isFullScreen = true, nowMs = 1_400)
+        )
+        // and once it is in front, its own late event is the same app, not another switch
+        assertEquals(
+            ForegroundDecision.Unchanged,
+            monitor.onWindow(window("com.instagram.android"), nowMs = 2_000)
+        )
+    }
 }

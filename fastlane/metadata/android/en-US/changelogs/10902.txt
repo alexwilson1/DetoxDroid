@@ -1,0 +1,4 @@
+### Release v1.9.2
+
+🐛 Bug Fixes
+- trust the active window when a window event is lost

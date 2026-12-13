@@ -1,0 +1,4 @@
+### Release v1.9.3
+
+🐛 Bug Fixes
+- nothing is in front while the phone is off or locked

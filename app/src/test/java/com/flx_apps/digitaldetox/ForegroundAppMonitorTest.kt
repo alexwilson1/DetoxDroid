@@ -298,4 +298,30 @@ class ForegroundAppMonitorTest {
             monitor.onWindow(window("com.instagram.android"), nowMs = 2_000)
         )
     }
+
+    @Test
+    fun aWindowReportedWithTheScreenOffOrLockedOpensNothing() {
+        var inUse = true
+        val monitor = ForegroundAppMonitor(own, settleWindowMs = 300L, isInUse = { inUse })
+        monitor.onWindow(window("com.instagram.android"), nowMs = 1_000)
+        // the screen goes off, and a second later Instagram reports a window under the lock screen
+        inUse = false
+        monitor.forget()
+        assertEquals(
+            ForegroundDecision.Unchanged,
+            monitor.onWindow(window("com.instagram.android", isFullScreen = false), nowMs = 2_000)
+        )
+        assertEquals("", monitor.currentPackage)
+        // a notification lights the lock screen, and Instagram reports once more under it
+        assertEquals(
+            ForegroundDecision.Unchanged,
+            monitor.onWindow(window("com.instagram.android"), nowMs = 60_000)
+        )
+        // unlocked, the same app is an app switch again
+        inUse = true
+        assertEquals(
+            ForegroundDecision.Changed("com.instagram.android", true),
+            monitor.onWindow(window("com.instagram.android"), nowMs = 140_000)
+        )
+    }
 }

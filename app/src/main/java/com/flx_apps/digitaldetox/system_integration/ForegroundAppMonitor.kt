@@ -53,6 +53,8 @@ sealed interface ForegroundDecision {
 class ForegroundAppMonitor(
     private val ownPackageName: String,
     private val settleWindowMs: Long = DEFAULT_SETTLE_WINDOW_MS,
+    /** Whether the screen is on and unlocked, asked for every window event, see [onWindow]. */
+    private val isInUse: () -> Boolean = { true },
 ) {
     companion object {
         /**
@@ -168,8 +170,17 @@ class ForegroundAppMonitor(
     /**
      * Feeds a window event in. [nowMs] is a monotonic clock reading; the caller passes the same
      * clock to [settle].
+     *
+     * While the screen is off or locked nothing is in front, whatever reports a window. Apps do:
+     * Instagram, on a Pixel, sends one about a second after the screen went off, as the lock
+     * screen comes up over it. By then the foreground has been forgotten (see [forget]), so it read
+     * as Instagram being opened, and its budget and the usage timer ran until the next unlock. The
+     * same goes for a lock screen that a notification lights up. What runs over the lock screen
+     * (the camera, a call) does not count either. The app in front is picked up once the phone is
+     * unlocked, see DetoxDroidAccessibilityService.reevaluateForegroundApp.
      */
     fun onWindow(signal: WindowSignal, nowMs: Long): ForegroundDecision {
+        if (!isInUse()) return ForegroundDecision.Unchanged
         if (isTransient(signal)) return ForegroundDecision.Unchanged
         val alwaysSettles = signal.packageName in alwaysSettlingPackages
         val quietForMs = nowMs - lastSignalAtMs

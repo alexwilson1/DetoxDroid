@@ -148,7 +148,16 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      * Decides which app is in front, so that the features downstream all read one answer instead
      * of interpreting raw window events for themselves.
      */
-    private val foregroundAppMonitor by lazy { ForegroundAppMonitor(packageName) }
+    private val powerManager by lazy { getSystemService(Context.POWER_SERVICE) as PowerManager }
+
+    private val keyguardManager by lazy {
+        getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    }
+
+    private val foregroundAppMonitor by lazy { ForegroundAppMonitor(packageName, isInUse = ::isInUse) }
+
+    /** Whether the screen is on and unlocked. Nothing counts as in front while it is not. */
+    private fun isInUse(): Boolean = powerManager.isInteractive && !keyguardManager.isKeyguardLocked
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -246,10 +255,13 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     private val verifyActiveWindow = Runnable {
         activeWindowCheckScheduled = false
-        // behind the lock screen, or with the screen off, nothing is in front to correct
-        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (keyguard.isKeyguardLocked || !power.isInteractive) return@Runnable
+        // behind the lock screen, or with the screen off, nothing is in front to correct. The
+        // phone still counts as locked for a moment while it is being unlocked, and window events
+        // from that moment are not taken (see [ForegroundAppMonitor.onWindow]), so it looks again
+        if (!isInUse()) {
+            if (powerManager.isInteractive && --activeWindowLooksLeft > 0) scheduleActiveWindowCheck()
+            return@Runnable
+        }
         windowReader.execute {
             val active = runCatching { activeAppWindow() }.getOrNull()
             mainHandler.post { onActiveWindow(active, verifying = true) }
@@ -479,6 +491,9 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
      */
     fun reevaluateForegroundApp() {
         EmergencyBrakeFeature.settle(this)
+        // the window the user is in may not be known yet this early after an unlock, and the app
+        // need not report one, so the windows are looked at as well
+        readActiveWindow()
         val packageName = packageInFront().orEmpty()
         if (packageName == this.packageName) return
         val decision = foregroundAppMonitor.publishNow(
@@ -614,7 +629,8 @@ open class DetoxDroidAccessibilityService : AccessibilityService() {
         DetoxDroidDeviceAdminReceiver.allowSystemBackups(this)
         // after an update or a crash the user is in some app already, which does not have to send
         // another window event: without this it stays in color until the next app switch
-        mainHandler.post { if (instance === this) reevaluateForegroundApp() }
+        // (on a locked phone, the unlock does this)
+        mainHandler.post { if (instance === this && isInUse()) reevaluateForegroundApp() }
     }
 
     /**
